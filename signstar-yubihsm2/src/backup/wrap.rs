@@ -962,7 +962,7 @@ mod tests {
 
     #[test]
     fn decrypt_ed25519() -> TestResult {
-        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../tests/backup/private-ed25519.yhw"))?;
+        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../../tests/backup/private-ed25519.yhw"))?;
         let decrypted = wrap.decrypt(WRAP_KEY)?;
         assert!(!decrypted.is_empty());
         let inner = InnerFormat::parse(&decrypted)?;
@@ -1015,7 +1015,7 @@ mod tests {
     #[test]
     fn decrypt_ed25519_with_seed() -> TestResult {
         let wrap =
-            YubiHsm2Wrap::from_yhw(include_str!("../tests/backup/private-ed25519-seed.yhw"))?;
+            YubiHsm2Wrap::from_yhw(include_str!("../../tests/backup/private-ed25519-seed.yhw"))?;
         let decrypted = wrap.decrypt(WRAP_KEY)?;
         assert!(!decrypted.is_empty());
         let inner = InnerFormat::parse(&decrypted)?;
@@ -1095,7 +1095,7 @@ mod tests {
 
     #[test]
     fn auth_key() -> TestResult {
-        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../tests/backup/auth.yhw"))?;
+        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../../tests/backup/auth.yhw"))?;
         let decrypted = wrap.decrypt(WRAP_KEY)?;
         assert!(!decrypted.is_empty());
         let inner = InnerFormat::parse(&decrypted)?;
@@ -1128,7 +1128,7 @@ mod tests {
 
     #[test]
     fn opaque_data() -> TestResult {
-        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../tests/backup/opaque.yhw"))?;
+        let wrap = YubiHsm2Wrap::from_yhw(include_str!("../../tests/backup/opaque.yhw"))?;
         let decrypted = wrap.decrypt(WRAP_KEY)?;
         assert!(!decrypted.is_empty());
         let inner = InnerFormat::parse(&decrypted)?;
@@ -1152,7 +1152,7 @@ mod tests {
 
     #[test]
     fn roundtrip_yhw() -> TestResult {
-        let input = include_str!("../tests/backup/private-ed25519-seed.yhw");
+        let input = include_str!("../../tests/backup/private-ed25519-seed.yhw");
         let wrap = YubiHsm2Wrap::from_yhw(input)?;
         assert_eq!(input, wrap.to_yhw());
         Ok(())
@@ -1160,7 +1160,7 @@ mod tests {
 
     #[test]
     fn encrypt_decrypt() -> TestResult {
-        let input = include_str!("../tests/backup/opaque.yhw");
+        let input = include_str!("../../tests/backup/opaque.yhw");
         let wrap = YubiHsm2Wrap::from_yhw(input)?;
         let decrypted_original = wrap.decrypt(WRAP_KEY)?;
         let plain = PlainWrappedDataWithKey {
