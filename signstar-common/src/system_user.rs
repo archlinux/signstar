@@ -19,6 +19,11 @@ use crate::common::get_data_home;
 /// This directory resides relative to the data home on the system.
 const HOME_BASE_DIR: &str = "home/";
 
+/// The directory name below which signstar state is kept.
+///
+/// The directory is evaluated relative to a user's home.
+const USER_STATE_DIR: &str = ".local/state/signstar/";
+
 /// The directory name below which credentials files are stored.
 ///
 /// The directory is evaluated relative to a user's home.
@@ -35,9 +40,21 @@ pub fn get_home_base_dir_path() -> PathBuf {
     get_data_home().join(PathBuf::from(HOME_BASE_DIR))
 }
 
+/// Returns the relative directory below which Signstar state is located per system user.
+pub fn get_relative_user_state_dir() -> PathBuf {
+    PathBuf::from(USER_STATE_DIR)
+}
+
 /// Returns the relative directory below which Signstar secrets are located per system user.
 pub fn get_relative_user_secrets_dir() -> PathBuf {
     PathBuf::from(USER_SECRETS_DIR)
+}
+
+/// Returns the path to the state directory for a specific system user.
+pub fn get_user_state_dir(system_user: &str) -> PathBuf {
+    get_home_base_dir_path()
+        .join(PathBuf::from(system_user))
+        .join(get_relative_user_state_dir())
 }
 
 /// Returns the path to the secrets directory for a specific system user.
