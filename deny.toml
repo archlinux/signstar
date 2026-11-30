@@ -6,6 +6,9 @@ ignore = [
     # However, rpgp currently depends on the older set of rustcrypto releases, because that ecosystem is stuck in endless release mode (see also https://github.com/rpgp/rpgp/pull/573)
     "RUSTSEC-2026-0387",
     "RUSTSEC-2026-0543", # The chrono crate is unmaintained and currently only used by the russh-util crate
+    # We indirectly use curv25519-dalek.
+    # On 4.0.x - 4.1.3 it has issues on nightly with AVX512. We only compile for stable Rust.
+    "RUSTSEC-2026-0620",
 ]
 unmaintained = "all"
 unused-ignored-advisory = "deny"
