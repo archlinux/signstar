@@ -1,9 +1,9 @@
 //! Traits used for administrative secret handling.
 
 use std::{
-    fs::{File, Permissions, read_to_string, set_permissions},
+    fs::{OpenOptions, read_to_string, remove_file},
     io::Write,
-    os::unix::fs::{PermissionsExt, chown},
+    os::unix::fs::{OpenOptionsExt, chown},
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
@@ -261,34 +261,41 @@ pub trait AdminCredentials: DeserializeOwned + Serialize {
             }
         };
 
+        // Remove any pre-existing file.
+        // This ensures, that the path can not be e.g. a symlink to another file.
+        if path.is_symlink() || path.exists() {
+            remove_file(&path).map_err(|source| crate::Error::IoPath {
+                path: path.clone(),
+                context: "removing an existing secrets file",
+                source,
+            })?;
+        }
+
         // Write administrative credentials to file and adjust permission and ownership
         // of file
         {
-            let mut file = File::create(path.as_path()).map_err(|source| {
-                crate::Error::AdminSecretHandling(Error::CredsFileCreate {
+            let mut file = OpenOptions::new()
+                .create_new(true)
+                .write(true)
+                .mode(SECRET_FILE_MODE)
+                .open(&path)
+                .map_err(|source| crate::Error::IoPath {
                     path: path.clone(),
+                    context: "creating a secrets file",
                     source,
-                })
-            })?;
-            file.write_all(&config_data).map_err(|source| {
-                crate::Error::AdminSecretHandling(Error::CredsFileWrite {
-                    path: path.to_path_buf(),
+                })?;
+            file.write_all(&config_data)
+                .map_err(|source| crate::Error::IoPath {
+                    path: path.clone(),
+                    context: "writing a secrets file",
                     source,
-                })
-            })?;
+                })?;
         }
-        chown(&path, Some(0), Some(0)).map_err(|source| crate::Error::Chown {
+        chown(&path, Some(0), Some(0)).map_err(|source| crate::Error::IoPath {
             path: path.clone(),
-            user: "root".to_string(),
+            context: "changing ownership to root",
             source,
         })?;
-        set_permissions(path.as_path(), Permissions::from_mode(SECRET_FILE_MODE)).map_err(
-            |source| crate::Error::ApplyPermissions {
-                path: path.clone(),
-                mode: SECRET_FILE_MODE,
-                source,
-            },
-        )?;
 
         Ok(())
     }
