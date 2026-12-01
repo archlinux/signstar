@@ -10,11 +10,11 @@ repository.workspace = true
 version = "0.3.2"
 
 [dependencies]
-base64ct.workspace = true
+base64ct = { optional = true, workspace = true }
 digest-io = { optional = true, version = "0.1.0" }
 log.workspace = true
 rand = { optional = true, workspace = true }
-semver = { version = "1.0.28", features = ["serde"] }
+semver = { optional = true, version = "1.0.28", features = ["serde"] }
 serde = { optional = true, workspace = true }
 serde_json = { optional = true, workspace = true }
 sha2 = { optional = true, workspace = true }
@@ -25,8 +25,10 @@ thiserror.workspace = true
 [features]
 logging = ["dep:simplelog", "dep:systemd-journal-logger"]
 request-api = [
+    "dep:base64ct",
     "dep:digest-io",
     "dep:rand",
+    "dep:semver",
     "dep:serde_json",
     "dep:sha2",
     "serde",
