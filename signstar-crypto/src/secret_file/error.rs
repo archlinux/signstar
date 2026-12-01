@@ -7,29 +7,6 @@ use signstar_common::common::SECRET_FILE_MODE;
 /// An error that may occur when working with cryptographic types for Signstar.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// An error specific to Signstar config handling.
-    /// Applying permissions to a file or directory failed.
-    #[error("Unable to apply permissions from mode {mode} to {path}:\n{source}")]
-    ApplyPermissions {
-        /// The path to a file for which permissions can not be applied.
-        path: PathBuf,
-        /// The file mode that should be applied for `path`.
-        mode: u32,
-        /// The source error.
-        source: std::io::Error,
-    },
-
-    /// The ownership of a path can not be changed.
-    #[error("Changing ownership of {path} to user {user} failed:\n{source}")]
-    Chown {
-        /// The path to a file for which ownership can not be changed.
-        path: PathBuf,
-        /// The system user that should be the new owner of `path`.
-        user: String,
-        /// The source error.
-        source: std::io::Error,
-    },
-
     /// Unable to attach to stdin of a command.
     #[error("Unable to attach to stdin of command \"{command}\"")]
     CommandAttachToStdin {
@@ -114,28 +91,6 @@ pub enum Error {
         context: String,
     },
 
-    /// A passphrase directory can not be created.
-    #[error("Passphrase directory {path} for user {system_user} can not be created:\n{source}")]
-    SecretsDirCreate {
-        /// The path to a secrets directory that could not be created.
-        path: PathBuf,
-        /// The system user in whose home directory `path` could not be created.
-        system_user: String,
-        /// The source error.
-        source: std::io::Error,
-    },
-
-    /// A secrets file can not be created.
-    #[error("The secrets file {path} can not be created for user {system_user}:\n{source}")]
-    SecretsFileCreate {
-        /// The path to a secrets file that could not be created.
-        path: PathBuf,
-        /// The system user in whose home directory `path` could not be created.
-        system_user: String,
-        /// The source error.
-        source: std::io::Error,
-    },
-
     /// The file metadata of a secrets file cannot be retrieved.
     #[error("File metadata of secrets file {path} cannot be retrieved")]
     SecretsFileMetadata {
@@ -166,26 +121,6 @@ pub enum Error {
         path: PathBuf,
         /// The file mode that should be applied to the file at `path`.
         mode: u32,
-    },
-
-    /// A secrets file cannot be read.
-    #[error("Failed reading secrets file {path}:\n{source}")]
-    SecretsFileRead {
-        /// The path to a secrets file that could not be read.
-        path: PathBuf,
-        /// The source error.
-        source: std::io::Error,
-    },
-
-    /// A secrets file can not be written to.
-    #[error("The secrets file {path} can not be written to for user {system_user}: {source}")]
-    SecretsFileWrite {
-        /// The path to a secrets file that could not be written to.
-        path: PathBuf,
-        /// The system user in whose home directory `path` resides.
-        system_user: String,
-        /// The source error.
-        source: std::io::Error,
     },
 
     /// A UTF-8 error occurred when trying to convert a byte vector to a string.
