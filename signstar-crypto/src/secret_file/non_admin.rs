@@ -1,24 +1,25 @@
 //! Reading and writing of non-administrative secrets.
 
 use std::{
-    fs::{File, Permissions, create_dir_all, read_to_string, set_permissions},
+    fs::{DirBuilder, OpenOptions, read_to_string, remove_file},
     io::Write,
-    os::unix::fs::{PermissionsExt, chown},
-    path::PathBuf,
+    os::unix::fs::{DirBuilderExt, OpenOptionsExt, chown},
+    path::Path,
     process::{Command, Stdio},
 };
 
 use change_user_run::get_command;
-use log::info;
+use log::{debug, info};
 use nix::unistd::{User, geteuid};
 use serde::{Deserialize, Serialize};
 use signstar_common::{
-    common::SECRET_FILE_MODE,
+    common::{CREDENTIALS_DIR_MODE, SECRET_FILE_MODE, chown_between_dirs},
     system_user::{
         get_home_base_dir_path,
         get_plaintext_secret_file,
         get_systemd_creds_secret_file,
         get_user_secrets_dir,
+        get_user_state_dir,
     },
 };
 use strum::{AsRefStr, EnumString};
@@ -207,34 +208,43 @@ pub fn write_passphrase_to_secrets_file(
         }
     };
 
-    // Write secret to file and adjust permission and ownership of file.
-    let mut file = File::create(&path).map_err(|source| Error::SecretsFileCreate {
-        path: path.clone(),
-        system_user: system_user.name.clone(),
-        source,
-    })?;
-    file.write_all(&secret)
-        .map_err(|source| Error::SecretsFileWrite {
-            path: path.to_path_buf(),
-            system_user: system_user.name.clone(),
+    // Remove any pre-existing file.
+    // This ensures, that the path can not be e.g. a symlink to another file.
+    if path.is_symlink() || path.exists() {
+        remove_file(&path).map_err(|source| crate::Error::IoPath {
+            path: path.clone(),
+            context: "removing an existing secrets file",
             source,
         })?;
+    }
+
+    // Write secret to file and adjust permission and ownership of file.
+    {
+        let mut file = OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .mode(SECRET_FILE_MODE)
+            .open(&path)
+            .map_err(|source| Error::IoPath {
+                path: path.clone(),
+                context: "creating the secrets file",
+                source,
+            })?;
+        file.write_all(&secret).map_err(|source| Error::IoPath {
+            path: path.clone(),
+            context: "writing to the secrets file",
+            source,
+        })?;
+    }
     chown(
         &path,
         Some(system_user.uid.as_raw()),
         Some(system_user.gid.as_raw()),
     )
-    .map_err(|source| Error::Chown {
+    .map_err(|source| Error::IoPath {
         path: path.clone(),
-        user: system_user.name.clone(),
+        context: "changing ownership of the secrets file",
         source,
-    })?;
-    set_permissions(&path, Permissions::from_mode(SECRET_FILE_MODE)).map_err(|source| {
-        Error::ApplyPermissions {
-            path: path.clone(),
-            mode: SECRET_FILE_MODE,
-            source,
-        }
     })?;
 
     Ok(())
@@ -353,6 +363,8 @@ pub fn load_passphrase_from_secrets_file(
 /// - the ownership of any directory between the user's home and the secrets directory can not be
 ///   changed
 pub(crate) fn create_secrets_dir(system_user: &User) -> Result<(), crate::Error> {
+    debug!("Create secrets dir for system user {}", system_user.name);
+
     if !geteuid().is_root() {
         return Err(Error::NotRunningAsRoot {
             context: format!("creating secrets dir for user {}", system_user.name),
@@ -360,35 +372,76 @@ pub(crate) fn create_secrets_dir(system_user: &User) -> Result<(), crate::Error>
         .into());
     }
 
-    // get and create the user's passphrase directory
-    let path = get_user_secrets_dir(&system_user.name);
-    create_dir_all(&path).map_err(|source| crate::secret_file::Error::SecretsDirCreate {
-        path: path.clone(),
-        system_user: system_user.name.clone(),
+    // Ensure, that the home base dir for all users exists.
+    let home_base_dir = get_home_base_dir_path();
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o0755)
+        .create(&home_base_dir)
+        .map_err(|source| crate::secret_file::Error::IoPath {
+            path: home_base_dir.clone(),
+            context: "creating the home base dir",
+            source,
+        })?;
+    chown_between_dirs(Path::new("/"), &home_base_dir, 0, 0)?;
+
+    // Ensure, that the user's home directory exists.
+    let user_home_dir = home_base_dir.join(&system_user.name);
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o0700)
+        .create(&user_home_dir)
+        .map_err(|source| crate::secret_file::Error::IoPath {
+            path: user_home_dir.clone(),
+            context: "creating the user's home dir",
+            source,
+        })?;
+    chown(
+        &user_home_dir,
+        Some(system_user.uid.as_raw()),
+        Some(system_user.gid.as_raw()),
+    )
+    .map_err(|source| crate::secret_file::Error::IoPath {
+        path: user_home_dir.clone(),
+        context: "changing the ownership of the user's home dir",
         source,
     })?;
 
-    // Recursively chown all directories to the user and group, until `HOME_BASE_DIR` is
-    // reached.
-    let home_dir = get_home_base_dir_path().join(PathBuf::from(&system_user.name));
-    let mut chown_dir = path.clone();
-    while chown_dir != home_dir {
-        chown(
-            &chown_dir,
-            Some(system_user.uid.as_raw()),
-            Some(system_user.gid.as_raw()),
-        )
-        .map_err(|source| Error::Chown {
-            path: chown_dir.to_path_buf(),
-            user: system_user.name.clone(),
+    // Ensure, that the user's state dir exists.
+    let user_state_dir = get_user_state_dir(&system_user.name);
+    DirBuilder::new()
+        .recursive(true)
+        .mode(0o0755)
+        .create(&user_state_dir)
+        .map_err(|source| crate::secret_file::Error::IoPath {
+            path: user_state_dir.clone(),
+            context: "creating the user's state dir",
             source,
         })?;
-        if let Some(parent) = &chown_dir.parent() {
-            chown_dir = parent.to_path_buf()
-        } else {
-            break;
-        }
-    }
+    chown_between_dirs(
+        &user_home_dir,
+        &user_state_dir,
+        system_user.uid.as_raw(),
+        system_user.gid.as_raw(),
+    )?;
+
+    // Ensure, that the user's secrets dir exists.
+    let user_secrets_dir = get_user_secrets_dir(&system_user.name);
+    DirBuilder::new()
+        .recursive(true)
+        .mode(CREDENTIALS_DIR_MODE)
+        .create(&user_secrets_dir)
+        .map_err(|source| crate::secret_file::Error::IoPath {
+            path: user_secrets_dir.clone(),
+            context: "creating the user's credentials dir",
+            source,
+        })?;
+    chown_between_dirs(
+        &user_state_dir,
+        &user_secrets_dir,
+        system_user.uid.as_raw(),
+        system_user.gid.as_raw(),
+    )?;
 
     Ok(())
 }

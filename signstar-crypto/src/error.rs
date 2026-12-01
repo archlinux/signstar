@@ -42,6 +42,10 @@ pub enum Error {
     #[error("Signer error: {0}")]
     Signer(#[from] crate::signer::error::Error),
 
+    /// A [`signstar_common::Error`] occurred.
+    #[error(transparent)]
+    SignstarCommon(#[from] signstar_common::Error),
+
     /// A test helper error occurred.
     #[error("Test helper error: {0}")]
     #[cfg(feature = "_test-helpers")]
