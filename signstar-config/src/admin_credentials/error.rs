@@ -13,15 +13,6 @@ pub enum Error {
     #[error("The default top-level administrator \"admin\" is missing")]
     AdministratorNoDefault,
 
-    /// A credentials file can not be created.
-    #[error("The credentials file {path} can not be created:\n{source}")]
-    CredsFileCreate {
-        /// The path to a credentials file administrative secrets can not be stored.
-        path: PathBuf,
-        /// The source error.
-        source: std::io::Error,
-    },
-
     /// A credentials file does not exist.
     #[error("The credentials file {path} does not exist")]
     CredsFileMissing {
@@ -34,15 +25,6 @@ pub enum Error {
     CredsFileNotAFile {
         /// The path to a credentials file that is not a file.
         path: PathBuf,
-    },
-
-    /// A credentials file can not be written to.
-    #[error("The credentials file {path} can not be written to:\n{source}")]
-    CredsFileWrite {
-        /// The path to a credentials file that can not be written to.
-        path: PathBuf,
-        /// The source error
-        source: std::io::Error,
     },
 
     /// A passphrase is too short.
