@@ -40,7 +40,6 @@ clap-verbosity-flag = { optional = true, workspace = true }
 log.workspace = true
 nethsm = { workspace = true, optional = true }
 nix.workspace = true
-rand.workspace = true
 serde_json.workspace = true
 signstar-common = { features = [
     "logging",
