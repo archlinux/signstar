@@ -5049,7 +5049,6 @@ dependencies = [
  "nix 0.32.0",
  "openssl",
  "pgp",
- "rand 0.10.4",
  "rcgen",
  "rstest",
  "serde_json",

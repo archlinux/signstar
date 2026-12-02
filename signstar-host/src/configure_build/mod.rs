@@ -10,7 +10,6 @@ use std::{
 
 use log::{debug, info};
 use nix::unistd::User;
-use rand::{RngExt, distr::Alphanumeric, rng};
 use signstar_common::{
     ssh::{get_ssh_authorized_key_base_dir, get_sshd_config_dropin_dir},
     system_user::get_home_base_dir_path,
@@ -27,6 +26,7 @@ use signstar_config::config::{
 use signstar_config::nethsm::NetHsmUserMapping;
 #[cfg(feature = "yubihsm2")]
 use signstar_config::yubihsm2::YubiHsm2UserMapping;
+use signstar_crypto::passphrase::Passphrase;
 use sysinfo::{Pid, System};
 
 /// Specific implementations for when any of the HSM backends are compiled in.
@@ -439,14 +439,10 @@ fn add_user_and_home(user: &SystemUserId) -> Result<(), Error> {
     }
 
     // Set random 30 char password for the user.
-    let random_passphrase: String = rng()
-        .sample_iter(&Alphanumeric)
-        .take(30)
-        .map(char::from)
-        .collect();
+    let random_passphrase = Passphrase::generate(None);
     let yescrypt = Yescrypt::default();
     let passphrase_hash = yescrypt
-        .hash_password(random_passphrase.as_bytes())
+        .hash_password(random_passphrase.expose_borrowed().as_bytes())
         .map_err(|source| Error::PasswordHash {
             context: format!("creating a passphrase hash for user {user}"),
             source,
