@@ -4,7 +4,7 @@ use std::{
     fs::File,
     io::Write,
     path::{Path, PathBuf},
-    process::{Command, ExitStatus, id},
+    process::{Command, ExitStatus, Stdio, id},
     str::FromStr,
 };
 
@@ -211,6 +211,31 @@ pub mod cli;
 /// The error that may occur when using the "signstar-configure-build" executable.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// Unable to attach to stdin of a command.
+    #[error("Unable to attach to stdin of command \"{command}\"")]
+    CommandAttachToStdin {
+        /// The command for which attaching to stdin failed.
+        command: String,
+    },
+
+    /// A command exited unsuccessfully.
+    #[error("The command \"{command}\" could not be started in the background:\n{source}")]
+    CommandBackground {
+        /// The command that could not be started in the background.
+        command: String,
+        /// The source error.
+        source: std::io::Error,
+    },
+
+    /// A command could not be executed.
+    #[error("The command \"{command}\" could not be executed:\n{source}")]
+    CommandExec {
+        /// The command that could not be executed.
+        command: String,
+        /// The source error.
+        source: std::io::Error,
+    },
+
     /// A [`Command`] exited unsuccessfully
     #[error(
         "The command exited with non-zero status code (\"{exit_status}\") and produced the following output on stderr:\n{stderr}"
@@ -220,6 +245,15 @@ pub enum Error {
         exit_status: ExitStatus,
         /// The stderr of the failed command.
         stderr: String,
+    },
+
+    /// Unable to write to stdin of a command.
+    #[error("Unable to write to stdin of command \"{command}\"")]
+    CommandWriteToStdin {
+        /// The command for which writing to stdin failed.
+        command: String,
+        /// The source error.
+        source: std::io::Error,
     },
 
     /// A `u32` value can not be converted to `usize` on the current platform
@@ -310,15 +344,6 @@ pub enum Error {
         source: std::io::Error,
     },
 
-    /// Modifying a user failed
-    #[error("Modifying the user {user} failed:\n{source}")]
-    UserMod {
-        /// The system user which cannot be modified.
-        user: SystemUserId,
-        /// The source error.
-        source: std::io::Error,
-    },
-
     /// A system user name can not be derived from a configuration user name
     #[error("Getting a system user for the username {user} failed:\n{source}")]
     UserNameConversion {
@@ -362,7 +387,7 @@ pub enum Error {
 ///
 /// # Note
 ///
-/// Requires the commands [useradd] and [usermod] to be present on the system.
+/// Requires the commands [useradd] and [chpasswd] to be present on the system.
 ///
 /// # Errors
 ///
@@ -373,7 +398,7 @@ pub enum Error {
 /// - unlocking of the user fails
 ///
 /// [useradd]: https://man.archlinux.org/man/useradd.8
-/// [usermod]: https://man.archlinux.org/man/usermod.8
+/// [chpasswd]: https://man.archlinux.org/man/chpasswd.8
 fn add_user_and_home(user: &SystemUserId) -> Result<(), Error> {
     // If the Unix user exists already, we don't have to create it.
     if User::from_name(user.as_ref())
@@ -426,14 +451,41 @@ fn add_user_and_home(user: &SystemUserId) -> Result<(), Error> {
             context: format!("creating a passphrase hash for user {user}"),
             source,
         })?;
-    let mut command = Command::new("usermod");
-    command.arg("--password");
-    command.arg(passphrase_hash.as_str());
-    command.arg(user.as_ref());
-    let command_output = command.output().map_err(|source| Error::UserMod {
-        user: user.clone(),
-        source,
-    })?;
+
+    let command_output = {
+        let mut command = Command::new("chpasswd");
+        command
+            .arg("--encrypted")
+            .arg(passphrase_hash.as_str())
+            .arg(user.as_ref())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        let mut command_child = command.spawn().map_err(|source| Error::CommandBackground {
+            command: format!("{command:?}"),
+            source,
+        })?;
+
+        // write to stdin
+        command_child
+            .stdin
+            .take()
+            .ok_or(Error::CommandAttachToStdin {
+                command: format!("{command:?}"),
+            })?
+            .write_all(format!("{user}:{}", passphrase_hash.as_str()).as_bytes())
+            .map_err(|source| Error::CommandWriteToStdin {
+                command: format!("{command:?}"),
+                source,
+            })?;
+
+        command_child
+            .wait_with_output()
+            .map_err(|source| Error::CommandExec {
+                command: format!("{command:?}"),
+                source,
+            })?
+    };
 
     if !command_output.status.success() {
         return Err(Error::CommandNonZero {
