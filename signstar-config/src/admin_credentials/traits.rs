@@ -3,12 +3,16 @@
 use std::{
     fs::{OpenOptions, read_to_string, remove_file},
     io::Write,
-    os::unix::fs::{OpenOptionsExt, chown},
+    os::{
+        linux::fs::MetadataExt,
+        unix::fs::{OpenOptionsExt, PermissionsExt, chown},
+    },
     path::{Path, PathBuf},
     process::{Command, Stdio},
 };
 
 use change_user_run::get_command;
+use log::warn;
 use serde::{de::DeserializeOwned, ser::Serialize};
 use signstar_common::{
     admin_credentials::{
@@ -39,16 +43,13 @@ pub trait AdminCredentials: DeserializeOwned + Serialize {
     ///
     /// # Errors
     ///
-    /// Returns an error if [`AdminCredentials::load_from_file`] fails.
+    /// Returns an error if [`Self::load_from_file`] fails.
     ///
     /// # Panics
     ///
     /// This method panics when providing [`AdministrativeSecretHandling::ShamirsSecretSharing`]
     /// as `secrets_handling`.
     fn load(secrets_handling: AdministrativeSecretHandling) -> Result<Self, crate::Error> {
-        // fail if not running as root
-        fail_if_not_root(&get_current_system_user()?)?;
-
         Self::load_from_file(
             match secrets_handling {
                 AdministrativeSecretHandling::Plaintext => get_plaintext_credentials_file(),
@@ -62,13 +63,19 @@ pub trait AdminCredentials: DeserializeOwned + Serialize {
     }
 
     /// Loads an [`AdminCredentials`] from file.
+    ///
+    /// # Note
+    ///
+    /// This method emits a warning, if `path` is not fully owned by root, or its permissions do not
+    /// match [`SECRET_FILE_MODE`].
+    ///
     /// # Errors
     ///
     /// Returns an error if
     ///
-    /// - the method is called by a system user that is not root,
-    /// - the file at `path` does not exist,
-    /// - the file at `path` is not a file,
+    /// - `path` cannot be canonicalized (does not exist),
+    /// - `path` metadata cannot be retrieved,
+    /// - `path` is not a file,
     /// - the file at `path` is considered as plaintext but can not be loaded,
     /// - the file at `path` is considered as [systemd-creds] encrypted but can not be decrypted,
     /// - or the file at `path` is considered as [systemd-creds] encrypted but can not be loaded
@@ -84,24 +91,45 @@ pub trait AdminCredentials: DeserializeOwned + Serialize {
         path: impl AsRef<Path>,
         secrets_handling: AdministrativeSecretHandling,
     ) -> Result<Self, crate::Error> {
-        let path = path.as_ref();
-        if !path.exists() {
-            return Err(crate::Error::AdminSecretHandling(Error::CredsFileMissing {
+        let path = path
+            .as_ref()
+            .canonicalize()
+            .map_err(|_source| Error::CredsFileMissing {
+                path: path.as_ref().to_path_buf(),
+            })?;
+
+        let metadata = path
+            .symlink_metadata()
+            .map_err(|source| crate::Error::IoPath {
+                path: path.clone(),
+                context: "retrieving metadata from file",
+                source,
+            })?;
+        if !metadata.is_file() {
+            return Err(Error::CredsFileNotAFile {
                 path: path.to_path_buf(),
-            }));
+            }
+            .into());
         }
-        if !path.is_file() {
-            return Err(crate::Error::AdminSecretHandling(
-                Error::CredsFileNotAFile {
-                    path: path.to_path_buf(),
-                },
-            ));
+        if !(metadata.st_uid() == 0 && metadata.st_gid() == 0) {
+            warn!(
+                "The file {path:?} is not fully owned by root (UID: {}, GID: {})",
+                metadata.st_uid(),
+                metadata.st_gid()
+            );
+        }
+        if metadata.permissions().mode() & 777 != SECRET_FILE_MODE & 777 {
+            warn!(
+                "The file {path:?} is has potentially unsafe file permissions ({:o} instead of {:o})",
+                metadata.permissions().mode() & 777,
+                SECRET_FILE_MODE & 777
+            );
         }
 
         let config: Self = match secrets_handling {
             AdministrativeSecretHandling::Plaintext => toml::from_str(
-                &read_to_string(path).map_err(|source| crate::Error::IoPath {
-                    path: path.to_path_buf(),
+                &read_to_string(&path).map_err(|source| crate::Error::IoPath {
+                    path: path.clone(),
                     context: "reading administrative credentials",
                     source,
                 })?,
@@ -115,7 +143,7 @@ pub trait AdminCredentials: DeserializeOwned + Serialize {
                 // Decrypt the credentials using systemd-creds.
                 let creds_command = get_command("systemd-creds")?;
                 let mut command = Command::new(creds_command);
-                let command = command.arg("decrypt").arg(path).arg("-");
+                let command = command.arg("decrypt").arg(&path).arg("-");
                 let command_output =
                     command
                         .output()
