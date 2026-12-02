@@ -7,7 +7,6 @@ use serde::{Deserialize, Serialize};
 use signstar_common::{ssh::get_ssh_authorized_key_base_dir, system_user::get_home_base_dir_path};
 use ssh_key::authorized_keys::Entry;
 use uzers::all_users;
-use zeroize::Zeroize;
 
 use crate::{
     config::Error,
@@ -19,7 +18,7 @@ use crate::{
 ///
 /// The username may only contain characters in the set of alphanumeric ASCII characters and the
 /// `-`, or `_` character.
-#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize, Zeroize)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
 #[serde(into = "String", try_from = "String")]
 pub struct SystemUserId(String);
 
