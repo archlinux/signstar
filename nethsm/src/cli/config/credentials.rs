@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
-use zeroize::Zeroize;
+use zeroize::{Zeroize, ZeroizeOnDrop};
 
 use crate::{Credentials, Passphrase, UserId, UserRole};
 
 /// A set of credentials for a [`NetHsm`][`crate::NetHsm`]
 ///
 /// Tracks the [`UserRole`], [`UserId`] and optionally the passphrase of the user.
-#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize, Zeroize)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize, Zeroize, ZeroizeOnDrop)]
 pub struct ConfigCredentials {
     #[zeroize(skip)]
     role: UserRole,
@@ -75,6 +75,9 @@ impl ConfigCredentials {
 
 impl From<ConfigCredentials> for Credentials {
     fn from(value: ConfigCredentials) -> Self {
-        Self::new(value.name, value.passphrase.map(Passphrase::new))
+        Self::new(
+            value.name.clone(),
+            value.passphrase.clone().map(Passphrase::new),
+        )
     }
 }
