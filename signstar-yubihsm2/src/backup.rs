@@ -76,8 +76,8 @@ pub enum Error {
     Decrypt(#[from] ccm::Error),
 
     /// Slice length error.
-    #[error("Incorrect slice length: {0}")]
-    SliceLength(#[from] TryFromSliceError),
+    #[error("Incorrect slice length")]
+    SliceLength,
 
     /// Unexpected Ed25519 serialized form length.
     ///
@@ -120,6 +120,12 @@ pub enum Error {
         /// The invalid label character.
         char: char,
     },
+}
+
+impl From<TryFromSliceError> for Error {
+    fn from(_: TryFromSliceError) -> Self {
+        Self::SliceLength
+    }
 }
 
 /// The representation of data about to be wrapped (encrypted) with key.
@@ -200,7 +206,9 @@ impl YubiHsm2Wrap {
     /// Returns an error if decrypting the data using `wrapping_key` fails.
     pub fn decrypt(&self, wrapping_key: &[u8]) -> Result<Vec<u8>, Error> {
         let cipher = Aes128Ccm::new(wrapping_key.try_into()?);
-        let (nonce, ciphertext) = self.wrapped.split_at(U13::to_usize());
+        let Some((nonce, ciphertext)) = self.wrapped.split_at_checked(U13::to_usize()) else {
+            return Err(Error::SliceLength);
+        };
         let plaintext = cipher.decrypt(nonce.try_into()?, ciphertext)?;
 
         Ok(plaintext)
@@ -921,6 +929,13 @@ mod tests {
     const WRAP_KEY: &[u8] = &[
         0, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
     ];
+
+    #[test]
+    fn decrypt_short_must_not_fail() -> TestResult {
+        let wrap = YubiHsm2Wrap::from_yhw("")?;
+        assert_matches!(wrap.decrypt(WRAP_KEY), Err(Error::SliceLength));
+        Ok(())
+    }
 
     #[test]
     fn decrypt_ed25519() -> TestResult {
