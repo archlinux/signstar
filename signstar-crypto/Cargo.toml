@@ -43,6 +43,7 @@ signstar-common.workspace = true
 strum.workspace = true
 thiserror.workspace = true
 yubihsm = { workspace = true, optional = true }
+zeroize.workspace = true
 
 [dev-dependencies]
 bp256 = { workspace = true, features = ["arithmetic"] }
