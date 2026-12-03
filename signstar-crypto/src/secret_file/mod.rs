@@ -1,7 +1,6 @@
 //! Creation and loading of secrets from files.
 
 mod admin;
-mod common;
 mod error;
 mod non_admin;
 

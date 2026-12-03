@@ -3,13 +3,16 @@
 use std::{
     fs::{DirBuilder, OpenOptions, read_to_string, remove_file},
     io::Write,
-    os::unix::fs::{DirBuilderExt, OpenOptionsExt, chown},
+    os::{
+        linux::fs::MetadataExt,
+        unix::fs::{DirBuilderExt, OpenOptionsExt, PermissionsExt, chown},
+    },
     path::Path,
     process::{Command, Stdio},
 };
 
 use change_user_run::get_command;
-use log::{debug, info};
+use log::{debug, info, warn};
 use nix::unistd::{User, geteuid};
 use serde::{Deserialize, Serialize};
 use signstar_common::{
@@ -24,10 +27,7 @@ use signstar_common::{
 };
 use strum::{AsRefStr, EnumString};
 
-use crate::{
-    passphrase::Passphrase,
-    secret_file::{Error, common::check_secrets_file},
-};
+use crate::{passphrase::Passphrase, secret_file::Error};
 
 /// The handling of non-administrative secrets.
 ///
@@ -259,6 +259,8 @@ pub fn write_passphrase_to_secrets_file(
 ///
 /// This function must be called using an unprivileged user, as the `path` is assumed to be in that
 /// user's home directory.
+/// It emits a warning, if the secrets file is not fully owned by `system_user`, or if the file
+/// permissions do not match [`SECRET_FILE_MODE`].
 /// If [systemd-creds(1)] based encryption is used, then the same user used to encrypt the secret
 /// must be used to decrypt the secret.
 ///
@@ -267,6 +269,9 @@ pub fn write_passphrase_to_secrets_file(
 /// Returns an error if
 ///
 /// - the effective user ID of the calling user is that of root,
+/// - the path of the secrets file cannot be canonicalized,
+/// - retrieving metadata for the path of the secrets file fails,
+/// - the path of the secrets file is not that of a file,
 /// - the secret is a plaintext file, but reading it as a string fails,
 /// - the secret is encrypted using [systemd-creds(1)], but
 ///   - [systemd-creds(1)] cannot be found,
@@ -290,21 +295,59 @@ pub fn load_passphrase_from_secrets_file(
         .into());
     }
 
-    let path = match secret_handling {
-        NonAdministrativeSecretHandling::Plaintext => {
-            get_plaintext_secret_file(&system_user.name, backend_user)
+    let path = {
+        let path = match secret_handling {
+            NonAdministrativeSecretHandling::Plaintext => {
+                get_plaintext_secret_file(&system_user.name, backend_user)
+            }
+            NonAdministrativeSecretHandling::SystemdCreds => {
+                get_systemd_creds_secret_file(&system_user.name, backend_user)
+            }
+        };
+        let path = path.canonicalize().map_err(|source| crate::Error::IoPath {
+            path: path.clone(),
+            context: "canonicalizing the path",
+            source,
+        })?;
+        let metadata = path
+            .symlink_metadata()
+            .map_err(|source| crate::Error::IoPath {
+                path: path.clone(),
+                context: "retrieving metadata for the path",
+                source,
+            })?;
+        if !metadata.is_file() {
+            return Err(crate::secret_file::Error::SecretsFileNotAFile {
+                path: path.to_path_buf(),
+            }
+            .into());
         }
-        NonAdministrativeSecretHandling::SystemdCreds => {
-            get_systemd_creds_secret_file(&system_user.name, backend_user)
+        if !(metadata.st_uid() == system_user.uid.as_raw()
+            && metadata.st_gid() == system_user.gid.as_raw())
+        {
+            warn!(
+                "The secrets file {path:?} is not fully owned by the system user (UID({}), GID({})): UID({}), GID({})",
+                system_user.uid.as_raw(),
+                system_user.gid.as_raw(),
+                metadata.st_uid(),
+                metadata.st_gid()
+            );
         }
+        if metadata.permissions().mode() & 777 != SECRET_FILE_MODE & 777 {
+            warn!(
+                "The secrets file {path:?} has potentially unsafe permissions: {:o} instead of {:o}",
+                metadata.permissions().mode() & 777,
+                SECRET_FILE_MODE & 777
+            );
+        }
+
+        path
     };
 
     info!(
         "Load passphrase from secrets file {path:?} for system user {} and backend user {backend_user}",
         system_user.name
     );
-
-    check_secrets_file(&path)?;
 
     match secret_handling {
         // Read from plaintext secrets file.
