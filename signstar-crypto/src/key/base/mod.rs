@@ -18,7 +18,10 @@ use strum::{EnumIter, EnumString, IntoStaticStr};
 use crate::{
     key::error::Error,
     openpgp::{OpenPgpUserId, OpenPgpUserIdList, OpenPgpVersion},
-    signer::openpgp::{EmptyEd25519Signer, Notation, generate_certificate},
+    signer::{
+        openpgp::{Notation, generate_certificate},
+        traits::{RawPublicKey, RawSigningKey},
+    },
 };
 
 /// A mode for decrypting a message
@@ -358,6 +361,53 @@ pub enum SignatureType {
 
     /// RSA signing following a "probabilistic signature scheme" (PSS) using a SHA-512 hash
     PssSha512,
+}
+
+/// Empty signer that can be used to create dummy signatures and certificates.
+///
+/// # Note
+///
+/// This [`RawSigningKey`] implementation may be used to reliably estimate the size (in bytes) of an
+/// Ed25519-based OpenPGP certificate (e.g. when creating it using [`generate_certificate`]).
+///
+/// # Warning
+///
+/// This signer must not be used in production, as it returns static data for testing purposes!
+#[derive(Debug)]
+struct EmptyEd25519Signer;
+
+impl RawSigningKey for EmptyEd25519Signer {
+    /// Always returns `unused`.
+    fn key_id(&self) -> String {
+        "unused".into()
+    }
+
+    /// Always returns two byte vectors representing `r` and `S` which are filled with zeros.
+    ///
+    /// # Errors
+    ///
+    /// This implementation never fails.
+    fn sign(&self, _digest: &[u8]) -> Result<Vec<Vec<u8>>, crate::Error> {
+        Ok(vec![vec![0; 32], vec![0; 32]])
+    }
+
+    /// Always returns `Ok(None)` representing no certificate.
+    ///
+    /// # Errors
+    ///
+    /// This implementation never fails.
+    fn certificate(&self) -> Result<Option<Vec<u8>>, crate::Error> {
+        Ok(None)
+    }
+
+    /// Always returns a [`RawPublicKey::Ed25519`] with a vector filled with zeros.
+    ///
+    /// # Errors
+    ///
+    /// This implementation never fails.
+    fn public(&self) -> Result<RawPublicKey, crate::Error> {
+        Ok(RawPublicKey::Ed25519(vec![0; 32]))
+    }
 }
 
 /// The cryptographic context in which a key is used.
@@ -1267,6 +1317,35 @@ mod tests {
         } else {
             assert!(SignatureType::from_str(input).is_err());
         }
+        Ok(())
+    }
+
+    #[test]
+    fn estimate_certificate_size() -> TestResult {
+        let cert = generate_certificate(
+            &EmptyEd25519Signer,
+            Default::default(),
+            &[OpenPgpUserId::new("test".into())?],
+            &[],
+            Timestamp::now(),
+            Default::default(),
+        )?;
+
+        assert_eq!(cert.len(), 120);
+
+        // add 5 characters to the user ID
+        let cert = generate_certificate(
+            &EmptyEd25519Signer,
+            Default::default(),
+            &[OpenPgpUserId::new("test test".into())?],
+            &[],
+            Timestamp::now(),
+            Default::default(),
+        )?;
+
+        // the size grows by 5 bytes
+        assert_eq!(cert.len(), 125);
+
         Ok(())
     }
 }
