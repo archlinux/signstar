@@ -47,7 +47,7 @@ use std::{
     str::FromStr,
 };
 
-use aes::{Aes128, cipher::typenum::Unsigned as _};
+use aes::Aes128;
 use base64ct::{Base64, Encoding as _};
 use ccm::{
     Ccm,
@@ -76,8 +76,13 @@ pub enum Error {
     Decrypt(#[from] ccm::Error),
 
     /// Slice length error.
-    #[error("Incorrect slice length: {0}")]
-    SliceLength(#[from] TryFromSliceError),
+    #[error("Incorrect slice length found while {context}")]
+    SliceLength {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "Incorrect slice length found while ".
+        context: &'static str,
+    },
 
     /// Unexpected Ed25519 serialized form length.
     ///
@@ -149,7 +154,9 @@ impl TryFrom<PlainWrappedDataWithKey<'_, '_>> for YubiHsm2Wrap {
     ///
     /// Returns an error if encryption of `wrapped_data` with `wrapping_key` fails.
     fn try_from(value: PlainWrappedDataWithKey<'_, '_>) -> Result<Self, Self::Error> {
-        let cipher = Aes128Ccm::new(value.key.try_into()?);
+        let cipher = Aes128Ccm::new(value.key.try_into().map_err(|_| Error::SliceLength {
+            context: "creating an AES 128 CCM key from raw wrapping key bytes",
+        })?);
         let nonce = Nonce::<U13>::generate();
         let mut wrapped = cipher.encrypt(&nonce, value.data)?;
         wrapped.splice(0..0, nonce);
@@ -197,11 +204,20 @@ impl YubiHsm2Wrap {
     ///
     /// # Errors
     ///
-    /// Returns an error if decrypting the data using `wrapping_key` fails.
+    /// Returns an error if:
+    /// - decrypting the data using `wrapping_key` fails,
+    /// - AES key is of the wrong size,
+    /// - wrapped data is of the wrong size (nonce needs at least 13 bytes).
     pub fn decrypt(&self, wrapping_key: &[u8]) -> Result<Vec<u8>, Error> {
-        let cipher = Aes128Ccm::new(wrapping_key.try_into()?);
-        let (nonce, ciphertext) = self.wrapped.split_at(U13::to_usize());
-        let plaintext = cipher.decrypt(nonce.try_into()?, ciphertext)?;
+        let cipher = Aes128Ccm::new(wrapping_key.try_into().map_err(|_| Error::SliceLength {
+            context: "creating an AES 128 CCM key from raw wrapping key bytes",
+        })?);
+        let Some((nonce, ciphertext)) = self.wrapped.split_first_chunk::<13>() else {
+            return Err(Error::SliceLength {
+                context: "splitting wrapped data into nonce and ciphertext",
+            });
+        };
+        let plaintext = cipher.decrypt(nonce.into(), ciphertext)?;
 
         Ok(plaintext)
     }
@@ -439,15 +455,30 @@ impl<'a> WrappedPayload<'a> {
     fn parse(object_type: ObjectType, bytes: &'a [u8]) -> Result<WrappedPayload<'a>, Error> {
         Ok(match object_type {
             ObjectType::Ed25519 => match bytes.len() {
-                ExpandedEd25519KeyData::LEN => Self::ExpandedEd25519(bytes.try_into()?),
-                SeedEd25519KeyData::LEN => Self::SeedEd25519(bytes.try_into()?),
+                ExpandedEd25519KeyData::LEN => {
+                    Self::ExpandedEd25519(bytes.try_into().map_err(|_| Error::SliceLength {
+                        context: "parsing expanded Ed25519 key",
+                    })?)
+                }
+                SeedEd25519KeyData::LEN => {
+                    Self::SeedEd25519(bytes.try_into().map_err(|_| Error::SliceLength {
+                        context: "parsing seeded Ed25519 key",
+                    })?)
+                }
                 len => return Err(Error::UnexpectedEd25519SerializedLength { actual: len }),
             },
             ObjectType::Aes128Auth => {
-                let (delegated_capabilities, symmetric_keys) = bytes.split_at(8);
+                let Some((delegated_capabilities, symmetric_keys)) = bytes.split_first_chunk::<8>()
+                else {
+                    return Err(Error::SliceLength {
+                        context: "parsing AES128 authentication key",
+                    });
+                };
                 Self::AuthAes128(AuthAes128 {
-                    delegated_capabilities: delegated_capabilities.try_into()?,
-                    symmetric_keys: symmetric_keys.try_into()?,
+                    delegated_capabilities,
+                    symmetric_keys: symmetric_keys.try_into().map_err(|_| Error::SliceLength {
+                        context: "parsing symmetric keys of AES128 authentication key",
+                    })?,
                 })
             }
             ObjectType::Opaque => Self::Opaque(bytes),
@@ -921,6 +952,13 @@ mod tests {
     const WRAP_KEY: &[u8] = &[
         0, 0x11, 0x22, 0x33, 0x44, 0x55, 0x66, 0x77, 0x88, 0x99, 0xAA, 0xBB, 0xCC, 0xDD, 0xEE, 0xFF,
     ];
+
+    #[test]
+    fn decrypt_short_must_not_fail() -> TestResult {
+        let wrap = YubiHsm2Wrap::from_yhw("")?;
+        assert_matches!(wrap.decrypt(WRAP_KEY), Err(Error::SliceLength { .. }));
+        Ok(())
+    }
 
     #[test]
     fn decrypt_ed25519() -> TestResult {
