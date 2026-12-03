@@ -2,8 +2,6 @@
 
 use std::{path::PathBuf, process::ExitStatus, string::FromUtf8Error};
 
-use signstar_common::common::SECRET_FILE_MODE;
-
 /// An error that may occur when working with cryptographic types for Signstar.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -91,36 +89,11 @@ pub enum Error {
         context: String,
     },
 
-    /// The file metadata of a secrets file cannot be retrieved.
-    #[error("File metadata of secrets file {path} cannot be retrieved")]
-    SecretsFileMetadata {
-        /// The path to a secrets file for which metadata could not be retrieved.
-        path: PathBuf,
-        /// The source error.
-        source: std::io::Error,
-    },
-
-    /// A secrets file does not exist.
-    #[error("Secrets file not found: {path}")]
-    SecretsFileMissing {
-        /// The path to a secrets file that is missing.
-        path: PathBuf,
-    },
-
     /// A secrets file is not a file.
     #[error("Secrets file is not a file: {path}")]
     SecretsFileNotAFile {
         /// The path to a secrets file that is not a file.
         path: PathBuf,
-    },
-
-    /// A secrets file does not have the correct permissions.
-    #[error("Secrets file {path} has permissions {mode}, but {SECRET_FILE_MODE} is required")]
-    SecretsFilePermissions {
-        /// The path to a secrets file for which permissions could not be set.
-        path: PathBuf,
-        /// The file mode that should be applied to the file at `path`.
-        mode: u32,
     },
 
     /// A UTF-8 error occurred when trying to convert a byte vector to a string.
