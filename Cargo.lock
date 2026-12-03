@@ -5017,6 +5017,7 @@ dependencies = [
  "testresult",
  "thiserror",
  "yubihsm2",
+ "zeroize",
 ]
 
 [[package]]
