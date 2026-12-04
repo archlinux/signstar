@@ -26,4 +26,26 @@ pub enum Error {
         /// The path to a credentials file that is not a file.
         path: PathBuf,
     },
+
+    /// An error occurred while deserializing an object as a YAML string.
+    #[error("YAML deserialization error while {context}:\n{source}")]
+    YamlDeserialize {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "YAML deserialization error while ".
+        context: String,
+        /// The error source.
+        source: Box<serde_saphyr::Error>,
+    },
+
+    /// An error occurred while serializing an object as a YAML string.
+    #[error("YAML serialization error while {context}:\n{source}")]
+    YamlSerialize {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "YAML serialization error while ".
+        context: &'static str,
+        /// The error source.
+        source: Box<serde_saphyr::ser_error::Error>,
+    },
 }
