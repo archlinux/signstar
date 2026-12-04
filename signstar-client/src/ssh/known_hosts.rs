@@ -1,11 +1,12 @@
 //! SSH `known_hosts` format utilities.
 
-use hmac::KeyInit as _;
-use log::{info, warn};
+use hmac::{Hmac, KeyInit as _, Mac};
+use log::warn;
 use russh::keys::{
     PublicKey,
     ssh_key::known_hosts::{Entry, HostPatterns},
 };
+use sha1::Sha1;
 
 /// Checks whether a set of server details can be found in SSH `known_hosts` data.
 ///
@@ -24,31 +25,32 @@ pub(crate) fn is_server_known<'a>(
     } else {
         format!("[{host}]:{port}")
     };
+
     for entry in entries {
-        if match entry.host_patterns() {
+        let host_pattern_match = match entry.host_patterns() {
             HostPatterns::Patterns(items) => items.iter().any(|item| item == &hostname),
             HostPatterns::HashedName { salt, hash } => {
-                use hmac::Mac;
-                if let Ok(mut mac) = hmac::Hmac::<sha1::Sha1>::new_from_slice(salt) {
-                    mac.update(hostname.as_bytes());
-                    mac.finalize().into_bytes()[..] == hash[..]
-                } else {
+                let Ok(mut mac) = Hmac::<Sha1>::new_from_slice(salt) else {
                     warn!(
                         "the salt {salt:?} was not of correct size so the entry for host {host} does not match"
                     );
-                    false
-                }
+                    return false;
+                };
+
+                mac.update(hostname.as_bytes());
+                mac.finalize().into_bytes()[..] == hash[..]
             }
-        } && entry.public_key() == key
-        {
-            return if let Some(marker) = entry.marker() {
-                info!("Found marker {marker} for host {host} but it is not supported.");
-                false
-            } else {
-                true
+        };
+
+        if host_pattern_match && entry.public_key() == key {
+            let Some(marker) = entry.marker() else {
+                return true;
             };
+
+            warn!("Found the unsupported marker {marker} for host {host}.");
         }
     }
+
     false
 }
 
@@ -125,6 +127,25 @@ mod tests {
                     .parse()?
             ),
             "server should not be known since certification authorities are not supported"
+        );
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_single_cert_authority_entry_and_normal_entry() -> TestResult {
+        let cert_authority: Entry = "@cert-authority gitlab.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
+        let entry: Entry = "gitlab.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
+
+        assert!(
+            is_server_known(
+                [cert_authority, entry].iter(),
+                "gitlab.archlinux.org",
+                22,
+                &"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy"
+                    .parse()?
+            ),
+            "server should be known since there's one matching entry and the cert authority is ignored"
         );
 
         Ok(())
