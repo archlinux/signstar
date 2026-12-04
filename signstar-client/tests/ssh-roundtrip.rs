@@ -154,7 +154,7 @@ async fn ssh_roundtrip() -> TestResult {
 [hosts.local]
 host = "{host}"
 port = {port}
-known_hosts = ["{host} {public_key}"]
+known_hosts = ["[{host}]:{port} {public_key}"]
 
 [users.signstar-sign]
 hosts = ["local"]

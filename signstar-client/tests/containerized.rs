@@ -50,7 +50,7 @@ mod containerized {
         let config = r#"[hosts.local]
 host = "127.0.0.1"
 port = 2222
-known_hosts = ["127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
+known_hosts = ["[127.0.0.1]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
 
 [users.signstar-sign]
 agent_socket = "/agent/path"
@@ -67,7 +67,7 @@ hosts = ["local"]
     const ETC_CONFIG: &str = r#"[hosts.etc]
 host = "127.0.0.1"
 port = 2222
-known_hosts = ["127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
+known_hosts = ["[127.0.0.1]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
 
 [users.signstar-sign]
 agent_socket = "/agent/path"
@@ -78,7 +78,7 @@ hosts = ["etc"]
     const USR_CONFIG: &str = r#"[hosts.usr]
 host = "127.0.0.1"
 port = 2222
-known_hosts = ["127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
+known_hosts = ["[127.0.0.1]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
 
 [users.signstar-sign]
 agent_socket = "/agent/path"
@@ -89,7 +89,7 @@ hosts = ["usr"]
     const RUN_CONFIG: &str = r#"[hosts.run]
 host = "127.0.0.1"
 port = 2222
-known_hosts = ["127.0.0.1 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
+known_hosts = ["[127.0.0.1]:2222 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh8eDowbkS5cA/50DhIsOUI5bDf5Kx0sSJZDQgfoRAd"]
 
 [users.signstar-sign]
 agent_socket = "/agent/path"
