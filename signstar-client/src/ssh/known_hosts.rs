@@ -19,15 +19,18 @@ pub(crate) fn is_server_known<'a>(
     port: u16,
     key: &PublicKey,
 ) -> bool {
+    let hostname = if port == 22 {
+        host.into()
+    } else {
+        format!("[{host}]:{port}")
+    };
     for entry in entries {
         if match entry.host_patterns() {
-            HostPatterns::Patterns(items) => items
-                .iter()
-                .any(|item| item == host || item == &format!("[{host}]:{port}")),
+            HostPatterns::Patterns(items) => items.iter().any(|item| item == &hostname),
             HostPatterns::HashedName { salt, hash } => {
                 use hmac::Mac;
                 if let Ok(mut mac) = hmac::Hmac::<sha1::Sha1>::new_from_slice(salt) {
-                    mac.update(host.as_bytes());
+                    mac.update(hostname.as_bytes());
                     mac.finalize().into_bytes()[..] == hash[..]
                 } else {
                     warn!(
@@ -75,13 +78,13 @@ mod tests {
 
     #[test]
     fn test_single_entry_with_port() -> TestResult {
-        let entry: Entry = "[gitlab.archlinux.org]:22 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
+        let entry: Entry = "[gitlab.archlinux.org]:23 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
 
         assert!(
             is_server_known(
                 [entry].iter(),
                 "gitlab.archlinux.org",
-                22,
+                23,
                 &"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy"
                     .parse()?
             ),
