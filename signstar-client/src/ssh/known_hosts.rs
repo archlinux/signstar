@@ -41,12 +41,11 @@ pub(crate) fn is_server_known<'a>(
             }
         } && entry.public_key() == key
         {
-            return if let Some(marker) = entry.marker() {
+            if let Some(marker) = entry.marker() {
                 info!("Found marker {marker} for host {host} but it is not supported.");
-                false
             } else {
-                true
-            };
+                return true;
+            }
         }
     }
     false
@@ -125,6 +124,25 @@ mod tests {
                     .parse()?
             ),
             "server should not be known since certification authorities are not supported"
+        );
+
+        Ok(())
+    }
+
+    #[test]
+    fn test_single_cert_authority_entry_and_normal_entry() -> TestResult {
+        let cert_authority: Entry = "@cert-authority gitlab.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
+        let entry: Entry = "gitlab.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy".parse()?;
+
+        assert!(
+            is_server_known(
+                [cert_authority, entry].iter(),
+                "gitlab.archlinux.org",
+                22,
+                &"ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICjT2SuA0k/xc5Cbyp+eBY5uN3bRL2K7GdpNtltOK6vy"
+                    .parse()?
+            ),
+            "server should be known since there's one matching entry and the cert authority is ignored"
         );
 
         Ok(())
