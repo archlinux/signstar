@@ -28,6 +28,7 @@ testresult = { workspace = true, optional = true }
 thiserror.workspace = true
 toml.workspace = true
 uzers = "0.12.2"
+zeroize.workspace = true
 
 [dev-dependencies]
 clap.workspace = true
