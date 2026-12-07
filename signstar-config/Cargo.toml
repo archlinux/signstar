@@ -17,7 +17,7 @@ nethsm = { workspace = true, optional = true }
 nix.workspace = true
 pgp.workspace = true
 serde.workspace = true
-serde-saphyr = "2.0.0"
+serde-saphyr = "3.0.0"
 signstar-common.workspace = true
 signstar-crypto.workspace = true
 signstar-yubihsm2 = { workspace = true, optional = true }
