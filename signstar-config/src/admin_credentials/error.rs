@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::system_user::SystemUserId;
+
 /// An error that may occur when handling administrative credentials for a backend.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -25,6 +27,50 @@ pub enum Error {
     CredsFileNotAFile {
         /// The path to a credentials file that is not a file.
         path: PathBuf,
+    },
+
+    /// A download directory is not a directory.
+    #[error(
+        "The administrative credentials download directory {path} of user {user} is not a directory"
+    )]
+    DownloadDirIsNotADir {
+        /// The path to the download directory of user.
+        path: PathBuf,
+
+        /// The system user of the download directory.
+        user: SystemUserId,
+    },
+
+    /// A file path does not follow the naming convention for uploaded files.
+    #[error(
+        "The path {path} does not follow the naming convention for uploaded administrative credentials (signstar-<iteration>-admin_creds.{{conf,share}})"
+    )]
+    InvalidUploadFilename {
+        /// The path of the file which does not follow the file naming convention for uploaded
+        /// files.
+        path: PathBuf,
+    },
+
+    /// A path does not have a filename.
+    #[error("The path {path} has no filename")]
+    PathHasNoFilename {
+        /// The path which has no filename.
+        path: PathBuf,
+    },
+
+    /// A system user cannot be found in the Signstar configuration.
+    #[error(
+        "Unable to find system user {system_user} in the Signstar configuration while {context}"
+    )]
+    SystemUserDoesNotExist {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "Unable to find system user {system_user} in the
+        /// Signstar configuration while ".
+        context: String,
+
+        /// The system user that cannot be found in the Signstar configuration.
+        system_user: SystemUserId,
     },
 
     /// An error occurred while deserializing an object as a YAML string.
