@@ -2,6 +2,7 @@
 
 pub mod config;
 mod error;
+pub mod paths;
 mod traits;
 
 pub use error::Error;

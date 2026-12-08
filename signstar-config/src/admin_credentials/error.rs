@@ -2,6 +2,8 @@
 
 use std::path::PathBuf;
 
+use crate::system_user::SystemUserId;
+
 /// An error that may occur when handling administrative credentials for a backend.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -25,6 +27,21 @@ pub enum Error {
     CredsFileNotAFile {
         /// The path to a credentials file that is not a file.
         path: PathBuf,
+    },
+
+    /// A system user cannot be found in the Signstar configuration.
+    #[error(
+        "Unable to find system user {system_user} in the Signstar configuration while {context}"
+    )]
+    SystemUserDoesNotExist {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "Unable to find system user {system_user} in the
+        /// Signstar configuration while ".
+        context: String,
+
+        /// The system user that cannot be found in the Signstar configuration.
+        system_user: SystemUserId,
     },
 
     /// An error occurred while deserializing an object as a YAML string.
