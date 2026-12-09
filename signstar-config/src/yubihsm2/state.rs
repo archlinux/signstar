@@ -845,12 +845,15 @@ mod tests {
     use super::*;
     use crate::{
         admin_credentials::AdminCredentials,
-        config::{Config, ConfigBuilder, SystemConfig},
         state::{StateDiff, StateDiffReport},
         yubihsm2::{
             YubiHsm2Config,
             YubiHsm2UserMapping,
             admin_credentials::YubiHsm2AdminCredentials,
+        },
+        {
+            config::{Config, ConfigBuilder},
+            system::SystemConfig,
         },
     };
 

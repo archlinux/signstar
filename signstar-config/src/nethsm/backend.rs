@@ -1243,8 +1243,9 @@ impl<'a, 'b> NetHsmBackend<'a, 'b> {
     ///
     /// use nethsm::{Connection, ConnectionSecurity, FullCredentials, NetHsm};
     /// use signstar_config::{
-    ///     config::{ConfigBuilder, SystemConfig, SystemUserMapping},
+    ///     config::ConfigBuilder,
     ///     nethsm::{NetHsmAdminCredentials, NetHsmBackend, NetHsmConfig, NetHsmMetricsUsers, NetHsmUserMapping},
+    ///     system::{SystemConfig, SystemUserMapping},
     /// };
     /// use signstar_crypto::{
     ///     AdministrativeSecretHandling,

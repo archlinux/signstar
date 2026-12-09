@@ -17,7 +17,7 @@ use pretty_assertions::assert_eq;
 use rstest::rstest;
 use signstar_common::logging::setup_terminal_logging;
 use signstar_config::{
-    config::{SystemUserConfigState, SystemUserDiff, SystemUserHostState},
+    config::{SystemUserConfigState, SystemUserHostState},
     nethsm::{
         NetHsmAdminCredentials,
         NetHsmBackend,
@@ -29,6 +29,7 @@ use signstar_config::{
         NetHsmUserMapping,
     },
     state::{StateDiff, StateDiffReport},
+    system::SystemUserDiff,
     test::{
         ConfigFileConfig,
         ConfigFileVariant,

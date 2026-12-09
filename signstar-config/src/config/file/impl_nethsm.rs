@@ -25,7 +25,6 @@ use crate::{
         MappingAuthorizedKeyEntry,
         MappingBackendUserSecrets,
         MappingSystemUserId,
-        SystemConfig,
         SystemUserData,
         SystemUserId,
         UserBackendConnection,
@@ -33,6 +32,7 @@ use crate::{
         traits::NonAdminBackendUserIdFilter,
     },
     nethsm::NetHsmUserMapping,
+    system::SystemConfig,
 };
 
 impl UserBackendConnection {

@@ -210,9 +210,9 @@ mod tests {
     use testresult::TestResult;
 
     use super::*;
-    use crate::config::{ConfigBuilder, SystemConfig};
     #[cfg(feature = "_yubihsm2-mockhsm")]
     use crate::yubihsm2::YubiHsm2Config;
+    use crate::{config::ConfigBuilder, system::SystemConfig};
 
     #[test]
     fn yubihsm2_admin_credentials_new_succeeds() -> TestResult {

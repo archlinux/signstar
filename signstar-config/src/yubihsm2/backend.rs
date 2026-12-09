@@ -1539,8 +1539,8 @@ mod tests {
 
     use super::*;
     use crate::{
-        config::{ConfigBuilder, SystemConfig},
         yubihsm2::{YubiHsm2Config, YubiHsm2UserMapping, state::YubiHsm2BackendState},
+        {config::ConfigBuilder, system::SystemConfig},
     };
 
     /// Creates a MockHSM [`Connector`].

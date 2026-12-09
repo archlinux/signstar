@@ -6,6 +6,7 @@ mod error;
 #[cfg(feature = "nethsm")]
 pub mod nethsm;
 pub mod state;
+pub mod system;
 #[cfg(feature = "_test-helpers")]
 pub mod test;
 pub mod utils;

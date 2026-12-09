@@ -481,7 +481,7 @@ mod tests {
     use testresult::TestResult;
 
     use super::*;
-    use crate::config::{ConfigBuilder, SystemConfig};
+    use crate::{config::ConfigBuilder, system::SystemConfig};
 
     #[fixture]
     fn nethsm_admin_credentials() -> TestResult<NetHsmAdminCredentials> {
