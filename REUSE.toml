@@ -19,6 +19,8 @@ path = [
     "**.snap",
     "**.timer",
     "**.toml",
+    "**.tpk",
+    "**.tsk",
     "**.yaml",
     "**justfile",
     ".cargo/runner.sh",
