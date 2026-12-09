@@ -1,7 +1,7 @@
 //! Utilities for signstar-config.
 use nix::unistd::{User, geteuid};
 
-use crate::config::SystemUserId;
+use crate::system_user::SystemUserId;
 
 /// An error that may occur when using signstar-config utils.
 #[derive(Debug, thiserror::Error)]

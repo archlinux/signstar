@@ -1,21 +1,13 @@
 //! Configuration file handling for _Signstar hosts_.
 
-mod credentials;
 mod error;
 mod file;
 mod state;
 mod traits;
 mod utils;
 
-pub use credentials::{AuthorizedKeyEntry, SystemUserData, SystemUserHostState, SystemUserId};
 pub use error::Error;
-pub use file::{
-    Config,
-    ConfigBuilder,
-    SystemUserConfigState,
-    UserBackendConnection,
-    UserBackendConnectionFilter,
-};
+pub use file::{Config, ConfigBuilder, UserBackendConnection, UserBackendConnectionFilter};
 pub use state::KeyCertificateState;
 pub use traits::{
     BackendDomainFilter,

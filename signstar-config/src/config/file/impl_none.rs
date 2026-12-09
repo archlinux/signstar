@@ -12,16 +12,14 @@ use std::collections::HashSet;
 
 use crate::{
     config::{
-        AuthorizedKeyEntry,
         Config,
         ConfigAuthorizedKeyEntries,
         ConfigBuilder,
         ConfigSystemUserData,
         ConfigSystemUserIds,
-        SystemUserData,
-        SystemUserId,
     },
     system::SystemConfig,
+    system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
 };
 
 impl ConfigAuthorizedKeyEntries for Config {

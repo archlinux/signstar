@@ -24,7 +24,6 @@ use signstar_crypto::{key::SigningKeySetup, traits::UserWithPassphrase};
 
 use crate::{
     config::{
-        AuthorizedKeyEntry,
         BackendDomainFilter,
         BackendKeyIdFilter,
         BackendUserIdFilter,
@@ -38,8 +37,6 @@ use crate::{
         MappingBackendUserIds,
         MappingBackendUserSecrets,
         MappingSystemUserId,
-        SystemUserData,
-        SystemUserId,
         duplicate_authorized_keys,
         duplicate_backend_user_ids,
         duplicate_domains,
@@ -48,6 +45,7 @@ use crate::{
     },
     nethsm::{KeyState, NetHsmBackendState, UserState},
     state::{StateOrigin, StateOriginInfo},
+    system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
 };
 
 /// An error that may occur when using NetHSM config objects.

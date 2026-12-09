@@ -3,5 +3,5 @@
 mod config;
 mod error;
 
-pub use config::{SystemConfig, SystemUserDiff, SystemUserMapping};
+pub use config::{SystemConfig, SystemUserMapping};
 pub use error::Error;

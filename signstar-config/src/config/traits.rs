@@ -13,7 +13,7 @@ use signstar_crypto::{
 };
 
 use crate::{
-    config::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
+    system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
     utils::{fail_if_not_root, get_current_system_user},
 };
 
@@ -38,7 +38,7 @@ pub enum Error {
 /// # Example
 ///
 /// ```
-/// use signstar_config::config::{MappingSystemUserId, SystemUserId};
+/// use signstar_config::{config::MappingSystemUserId, system_user::SystemUserId};
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
 /// #[derive(Debug)]
@@ -200,7 +200,8 @@ pub struct BackendUserIdFilter {
 /// ```
 /// use signstar_config::{
 ///     Error,
-///     config::{BackendUserIdFilter, BackendUserIdKind, MappingBackendUserIds, SystemUserId},
+///     config::{BackendUserIdFilter, BackendUserIdKind, MappingBackendUserIds},
+///     system_user::SystemUserId,
 /// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
@@ -471,11 +472,15 @@ pub trait MappingBackendUserIds {
 /// # Example
 ///
 /// ```
-/// use signstar_config::config::{
-///     AuthorizedKeyEntry,
-///     MappingAuthorizedKeyEntry,
-///     MappingSystemUserId,
-///     SystemUserId,
+/// use signstar_config::{
+///     config::{
+///         MappingAuthorizedKeyEntry,
+///         MappingSystemUserId,
+///     },
+///     system_user::{
+///         AuthorizedKeyEntry,
+///         SystemUserId,
+///     },
 /// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
@@ -596,7 +601,10 @@ pub trait BackendKeyIdFilter: Clone {}
 /// # Example
 ///
 /// ```
-/// use signstar_config::config::{BackendKeyIdFilter, MappingBackendKeyId, SystemUserId};
+/// use signstar_config::{
+///     config::{BackendKeyIdFilter, MappingBackendKeyId},
+///     system_user::SystemUserId,
+/// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
 /// #[derive(Clone, Debug, PartialEq)]
@@ -704,7 +712,10 @@ pub trait BackendDomainFilter {}
 /// # Example
 ///
 /// ```
-/// use signstar_config::config::{BackendDomainFilter, MappingBackendDomain, SystemUserId};
+/// use signstar_config::{
+///     config::{BackendDomainFilter, MappingBackendDomain},
+///     system_user::SystemUserId,
+/// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
 /// #[derive(Clone, Debug, PartialEq)]
@@ -881,8 +892,8 @@ impl From<NonAdminBackendUserIdFilter> for BackendUserIdFilter {
 ///         MappingBackendUserIds,
 ///         MappingBackendUserSecrets,
 ///         MappingSystemUserId,
-///         SystemUserId,
 ///     },
+///     system_user::SystemUserId,
 /// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
@@ -1174,7 +1185,10 @@ pub trait MappingBackendUserSecrets: MappingSystemUserId + MappingBackendUserIds
 /// ```
 /// use std::collections::HashSet;
 ///
-/// use signstar_config::config::{ConfigSystemUserIds, MappingSystemUserId, SystemUserId};
+/// use signstar_config::{
+///     config::{ConfigSystemUserIds, MappingSystemUserId},
+///     system_user::SystemUserId,
+/// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///
 /// #[derive(Debug, Eq, Hash, PartialEq)]
@@ -1273,12 +1287,13 @@ pub trait ConfigSystemUserIds {
 /// ```
 /// use std::collections::HashSet;
 ///
-/// use signstar_config::config::{
-///     AuthorizedKeyEntry,
-///     ConfigAuthorizedKeyEntries,
-///     MappingAuthorizedKeyEntry,
-///     MappingSystemUserId,
-///     SystemUserId,
+/// use signstar_config::{
+///     config::{
+///         ConfigAuthorizedKeyEntries,
+///         MappingAuthorizedKeyEntry,
+///         MappingSystemUserId,
+///     },
+///     system_user::{AuthorizedKeyEntry, SystemUserId},
 /// };
 /// use signstar_crypto::{passphrase::Passphrase, traits::UserWithPassphrase};
 ///

@@ -10,9 +10,8 @@ pub mod impl_none;
 pub mod impl_yubihsm2;
 
 #[cfg(any(feature = "nethsm", feature = "yubihsm2"))]
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use std::{
-    collections::HashSet,
     fs::read_to_string,
     path::{Path, PathBuf},
     str::FromStr,
@@ -37,13 +36,7 @@ use crate::config::{ConfigAuthorizedKeyEntries, ConfigSystemUserIds};
 use crate::nethsm::{NetHsmConfig, NetHsmUserMapping};
 #[cfg(feature = "yubihsm2")]
 use crate::yubihsm2::{YubiHsm2Config, YubiHsm2UserMapping};
-use crate::{
-    state::{StateOrigin, StateOriginInfo},
-    {
-        config::{ConfigSystemUserData, Error, SystemUserData},
-        system::SystemConfig,
-    },
-};
+use crate::{config::Error, system::SystemConfig};
 
 /// Backend specific data for a user mapping.
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -559,35 +552,6 @@ impl ConfigBuilder {
     }
 }
 
-/// The state of system users according to a Signstar configuration.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct SystemUserConfigState<'a> {
-    pub(crate) system_user_data: HashSet<SystemUserData<'a>>,
-}
-
-impl<'a> SystemUserConfigState<'a> {
-    /// The name of the origin for the state.
-    pub const STATE_NAME: &'static str = "config";
-}
-
-impl<'a> From<&'a Config> for SystemUserConfigState<'a> {
-    fn from(value: &'a Config) -> Self {
-        Self {
-            system_user_data: value.system_user_data(),
-        }
-    }
-}
-
-impl<'a> StateOriginInfo for SystemUserConfigState<'a> {
-    fn state_name(&self) -> &str {
-        Self::STATE_NAME
-    }
-
-    fn state_origin(&self) -> StateOrigin {
-        StateOrigin::Config
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::{collections::BTreeSet, num::NonZeroUsize, thread::current};
@@ -612,8 +576,8 @@ mod tests {
     #[cfg(feature = "nethsm")]
     use crate::nethsm::NetHsmMetricsUsers;
     use crate::{
-        config::{AuthorizedKeyEntry, SystemUserId},
         system::SystemUserMapping,
+        system_user::{AuthorizedKeyEntry, SystemUserId},
     };
 
     const SNAPSHOT_PATH: &str = "fixtures/file/";
@@ -895,11 +859,13 @@ mod tests {
         use pretty_assertions::assert_eq;
 
         use super::*;
-        use crate::config::{
-            ConfigAuthorizedKeyEntries,
-            ConfigSystemUserIds,
-            SystemUserData,
-            traits::ConfigSystemUserData,
+        use crate::{
+            config::{
+                ConfigAuthorizedKeyEntries,
+                ConfigSystemUserIds,
+                traits::ConfigSystemUserData,
+            },
+            system_user::{SystemUserConfigState, SystemUserData},
         };
 
         /// Creates a default [`Config`] for testing purposes.
@@ -1058,9 +1024,13 @@ mod tests {
         use pretty_assertions::assert_eq;
 
         use super::*;
-        use crate::config::{
-            SystemUserData,
-            traits::{ConfigSystemUserData, MappingAuthorizedKeyEntry, MappingSystemUserId},
+        use crate::{
+            config::traits::{
+                ConfigSystemUserData,
+                MappingAuthorizedKeyEntry,
+                MappingSystemUserId,
+            },
+            system_user::{SystemUserConfigState, SystemUserData},
         };
 
         /// Creates a default [`Config`] for testing purposes.
@@ -1897,9 +1867,13 @@ mod tests {
         use pretty_assertions::assert_eq;
 
         use super::*;
-        use crate::config::{
-            SystemUserData,
-            traits::{ConfigSystemUserData, MappingAuthorizedKeyEntry, MappingSystemUserId},
+        use crate::{
+            config::traits::{
+                ConfigSystemUserData,
+                MappingAuthorizedKeyEntry,
+                MappingSystemUserId,
+            },
+            system_user::{SystemUserConfigState, SystemUserData},
         };
 
         /// Creates a default [`Config`] for testing purposes.
@@ -2754,11 +2728,14 @@ mod tests {
         use signstar_common::logging::setup_terminal_logging;
 
         use super::*;
-        use crate::config::{
-            MappingAuthorizedKeyEntry,
-            MappingSystemUserId,
-            SystemUserData,
-            traits::ConfigSystemUserData,
+        use crate::{
+            config::{
+                MappingAuthorizedKeyEntry,
+                MappingSystemUserId,
+
+                traits::ConfigSystemUserData,
+            },
+            system_user::SystemUserData,
         };
 
         /// Creates a default [`Config`] for testing purposes.
