@@ -229,6 +229,10 @@ pub enum Error {
     #[error("NetHSM configuration object error: {0}")]
     NetHsmConfig(#[from] crate::nethsm::NetHsmConfigError),
 
+    /// An error occurred in a system config.
+    #[error(transparent)]
+    SystemConfig(#[from] crate::system::Error),
+
     /// A YubiHSM2 configuration object error occurred.
     #[cfg(feature = "yubihsm2")]
     #[error("YubiHSM2 configuration object error: {0}")]

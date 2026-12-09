@@ -1,5 +1,5 @@
 ---
-source: signstar-config/src/config/system.rs
+source: signstar-config/src/system/config.rs
 description: "Error message for SystemConfig::new with duplicate system user IDs"
 expression: error_msg
 ---

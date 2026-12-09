@@ -61,8 +61,9 @@ fn config_first_existing_system_path_fails_on_missing_config() -> TestResult {
 mod no_backend {
     use signstar_common::system_user::get_home_base_dir_path;
     use signstar_config::{
-        config::{SystemUserConfigState, SystemUserData, SystemUserDiff, SystemUserHostState},
+        config::{SystemUserConfigState, SystemUserData, SystemUserHostState},
         state::{StateDiff, StateDiffReport},
+        system::SystemUserDiff,
         test::{
             ConfigFileConfig,
             ConfigFileLocation,
@@ -547,8 +548,9 @@ mod all_backends {
         run_command_as_user,
     };
     use signstar_config::{
-        config::{ConfigSystemUserIds, SystemUserConfigState, SystemUserDiff, SystemUserHostState},
+        config::{ConfigSystemUserIds, SystemUserConfigState, SystemUserHostState},
         state::{StateDiff, StateDiffReport},
+        system::SystemUserDiff,
         test::{
             ConfigFileConfig,
             ConfigFileLocation,

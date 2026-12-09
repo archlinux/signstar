@@ -1,5 +1,5 @@
 ---
-source: signstar-config/src/config/system.rs
+source: signstar-config/src/system/config.rs
 description: "Error message for SystemConfig::new with too few SSS shareholders"
 expression: error_msg
 ---

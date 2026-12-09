@@ -1,5 +1,5 @@
 ---
-source: signstar-config/src/config/system.rs
+source: signstar-config/src/system/config.rs
 description: "Error message for SystemConfig::new with SSS shareholders but plaintext based admin credentials handling, duplicate system user IDs and SSH public keys"
 expression: error_msg
 ---

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use signstar_common::system_user::get_home_base_dir_path;
 use signstar_crypto::{AdministrativeSecretHandling, NonAdministrativeSecretHandling};
 
+use super::Error;
 use crate::{
     config::{
         AuthorizedKeyEntry,
@@ -276,12 +277,10 @@ impl SystemConfig {
             non_admin_secret_handling,
             mappings,
         };
-        config
-            .validate()
-            .map_err(|source| crate::Error::Validation {
-                context: "validating a system configuration object".to_string(),
-                source,
-            })?;
+        config.validate().map_err(|source| Error::Validation {
+            context: "validating a system configuration object".to_string(),
+            source,
+        })?;
 
         Ok(config)
     }
@@ -414,8 +413,6 @@ mod tests {
     use testresult::TestResult;
 
     use super::*;
-
-    const SNAPSHOT_PATH: &str = "fixtures/system_config/";
 
     #[test]
     fn administrative_secret_handling_default() {
@@ -686,26 +683,26 @@ mod tests {
             NonAdministrativeSecretHandling::default(),
             mappings,
         ) {
-            Err(crate::Error::Validation { source, .. }) => source.to_string(),
+            Err(crate::Error::SystemConfig(Error::Validation { source, .. })) => source.to_string(),
             Ok(config) => {
+                panic!("Expected to fail with Error::Validation, but succeeded instead: {config:?}")
+            }
+            Err(error) => {
                 panic!(
-                    "Expected to fail with Error::Validation, but succeeded instead:
-    {config:?}"
+                    "Expected to fail with Error::Validation, but failed with a different error instead: {error}"
                 )
             }
-            Err(error) => panic!(
-                "Expected to fail with Error::Validation, but failed with a different error
-    instead: {error}"
-            ),
         };
 
         with_settings!({
             description => description,
-            snapshot_path => SNAPSHOT_PATH,
             prepend_module_to_snapshot => false,
         }, {
-            assert_snapshot!(current().name().expect("current thread should have a
-    name").to_string().replace("::", "__"), error_msg);     });
+            assert_snapshot!(
+                current().name().expect("current thread should have a name").to_string().replace("::", "__"),
+                error_msg,
+            );
+        });
         Ok(())
     }
 

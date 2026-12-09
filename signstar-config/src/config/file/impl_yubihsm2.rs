@@ -25,13 +25,13 @@ use crate::{
         MappingAuthorizedKeyEntry,
         MappingBackendUserSecrets,
         MappingSystemUserId,
-        SystemConfig,
         SystemUserData,
         SystemUserId,
         UserBackendConnection,
         UserBackendConnectionFilter,
         traits::NonAdminBackendUserIdFilter,
     },
+    system::SystemConfig,
     yubihsm2::YubiHsm2UserMapping,
 };
 

@@ -38,8 +38,11 @@ use crate::nethsm::{NetHsmConfig, NetHsmUserMapping};
 #[cfg(feature = "yubihsm2")]
 use crate::yubihsm2::{YubiHsm2Config, YubiHsm2UserMapping};
 use crate::{
-    config::{ConfigSystemUserData, Error, SystemConfig, SystemUserData},
     state::{StateOrigin, StateOriginInfo},
+    {
+        config::{ConfigSystemUserData, Error, SystemUserData},
+        system::SystemConfig,
+    },
 };
 
 /// Backend specific data for a user mapping.
@@ -606,9 +609,12 @@ mod tests {
     use testresult::TestResult;
 
     use super::*;
-    use crate::config::{AuthorizedKeyEntry, SystemUserId, SystemUserMapping};
     #[cfg(feature = "nethsm")]
     use crate::nethsm::NetHsmMetricsUsers;
+    use crate::{
+        config::{AuthorizedKeyEntry, SystemUserId},
+        system::SystemUserMapping,
+    };
 
     const SNAPSHOT_PATH: &str = "fixtures/file/";
 
