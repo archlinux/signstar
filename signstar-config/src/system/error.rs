@@ -1,8 +1,120 @@
 //! Error handling for system configuration objects.
 
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    string::FromUtf8Error,
+};
+
+use jiff::Timestamp;
+use pgp::types::TimestampError;
+
+use crate::system_user::SystemUserId;
+
 /// An error that may occur when using a Signstar system config.
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
+    /// One or more OpenPGP component keys for encryption are used in more than one OpenPGP
+    /// certificate of a system user.
+    #[error(
+        "Duplicate OpenPGP component keys (for encryption) used by several certificates and system users:\n{}",
+        duplicates
+            .iter()
+            .map(|(component_fingerprint, cert_set)|
+                format!(
+                    "{component_fingerprint}:\n  {}",
+                    cert_set
+                        .iter()
+                        .map(|(fingerprint, user)| format!("{fingerprint} ({user})"))
+                        .collect::<Vec<_>>()
+                        .join("\n  ")))
+            .collect::<Vec<_>>()
+            .join("\n")
+    )]
+    DuplicateOpenpgpEncryptionComponentKey {
+        /// The map of OpenPGP fingerprints and the set of OpenPGP certificate fingerprints and
+        /// system users assigned to them.
+        duplicates: BTreeMap<String, BTreeSet<(String, SystemUserId)>>,
+    },
+
+    /// A jiff error occurred.
+    #[error("Time error while {context}: {source}")]
+    Jiff {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "Time error while ".
+        context: String,
+
+        /// The error source.
+        source: jiff::Error,
+    },
+
+    /// OpenPGP certificates have no valid encryption component key at a specific time.
+    #[error(
+        "The OpenPGP certificates have no valid component key for encryption at {timestamp}:\n  {}",
+        certificates_and_users
+            .iter()
+            .map(|(fingerprint, system_user)| format!("{fingerprint} ({system_user})"))
+            .collect::<Vec<_>>()
+            .join("\n  ")
+    )]
+    OpenpgpNoValidEncryptionComponentKey {
+        /// The timestamp at which the certificate with `fingerprint` has no valid encryption
+        /// component key.
+        timestamp: Timestamp,
+
+        /// The map of OpenPGP certificate fingerprints and system users without valid encryption
+        /// component keys.
+        certificates_and_users: BTreeMap<String, SystemUserId>,
+    },
+
+    /// An error occurred while using OpenPGP.
+    #[error("OpenPGP error while {context}: {source}")]
+    Pgp {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "OpenPGP error while ".
+        context: String,
+
+        /// The error source.
+        source: pgp::errors::Error,
+    },
+
+    /// An error occurred while using OpenPGP timestamps.
+    #[error("OpenPGP timestamp error while {context}: {source}")]
+    PgpTimestamp {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "OpenPGP timestamp error while ".
+        context: String,
+
+        /// The error source.
+        source: TimestampError,
+    },
+
+    /// An error occurred while using rpgpie,
+    #[error("OpenPGP error while {context}: {source}")]
+    Rpgpie {
+        /// The context in which the error occurred.
+        ///
+        /// This is meant to complete the sentence "OpenPGP error while ".
+        context: String,
+
+        /// The error source.
+        source: rpgpie::Error,
+    },
+
+    /// A UTF-8 error occurred when trying to convert a byte vector to a string.
+    #[error("Failed converting bytes to string while {context}: {source}")]
+    Utf8String {
+        /// The context in which the error occurred.
+        ///
+        /// Should complete the sentence "Failed converting bytes to string while "
+        context: String,
+
+        /// The source error.
+        source: FromUtf8Error,
+    },
+
     /// A garde validation error occurred.
     #[error("Validation error while {context}: {source}")]
     Validation {
