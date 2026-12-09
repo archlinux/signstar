@@ -1,0 +1,7 @@
+---
+source: signstar-config/src/system/config.rs
+description: "Error message for SystemConfig::new with duplicate system user IDs"
+expression: error_msg
+---
+mappings: contains duplicate OpenPGP certificates:
+  c93207226e720524a2034f09241b029f8db1f2a9: share-holder1, share-holder2

@@ -1,0 +1,9 @@
+---
+source: signstar-config/src/system/config.rs
+description: "Error message for SystemConfig::validate_openpgp_encryption_component_keys failing on the same encryption key (two certs using the same subkey, but differing fingerprints)"
+expression: "&error.to_string()"
+---
+Duplicate OpenPGP component keys for encryption detected:
+The following OpenPGP component keys are the same:
+  ⤷ 3f0924891bb070eb5994a3d6dd8e75bfaea2be03 699a62b3479034dc9dd419d39b0be9e808abdccf (share-holder3)
+  ⤷ d5f5a12576564d85a1ef364633d5aef29c095bc7 c93207226e720524a2034f09241b029f8db1f2a9 (share-holder1)

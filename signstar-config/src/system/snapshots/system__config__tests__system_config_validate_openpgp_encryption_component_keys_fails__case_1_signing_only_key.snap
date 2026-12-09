@@ -1,0 +1,7 @@
+---
+source: signstar-config/src/system/config.rs
+description: "Error message for SystemConfig::validate_openpgp_encryption_component_keys failing on a signing-only key"
+expression: "&error.to_string()"
+---
+The OpenPGP certificates have no valid component key for encryption at 2026-12-20T14:30:00Z:
+  45ba97618e6febe4a6dadab9eb3b4d07a06b7419 (share-holder3)

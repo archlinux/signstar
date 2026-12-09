@@ -12,10 +12,12 @@ version = "0.3.3"
 [dependencies]
 change-user-run.workspace = true
 garde.workspace = true
+jiff.workspace = true
 log.workspace = true
 nethsm = { workspace = true, optional = true }
 nix.workspace = true
 pgp.workspace = true
+rpgpie = "0.13.0"
 serde.workspace = true
 serde-saphyr = "3.0.0"
 signstar-common.workspace = true
