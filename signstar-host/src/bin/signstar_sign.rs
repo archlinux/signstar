@@ -32,15 +32,14 @@ mod impl_any {
     use nethsm::{NetHsm, signer::OwnedNetHsmKey};
     #[cfg(any(feature = "nethsm", feature = "yubihsm2"))]
     use signstar_config::config::UserBackendConnection;
-    use signstar_config::config::{
-        NonAdminBackendUserIdFilter,
-        NonAdminBackendUserIdKind,
-        SystemUserId,
-    };
     #[cfg(feature = "nethsm")]
     use signstar_config::nethsm::NetHsmUserMapping;
     #[cfg(feature = "yubihsm2")]
     use signstar_config::yubihsm2::YubiHsm2UserMapping;
+    use signstar_config::{
+        config::{NonAdminBackendUserIdFilter, NonAdminBackendUserIdKind},
+        system_user::SystemUserId,
+    };
     use signstar_crypto::key::CryptographicKeyContext;
     use signstar_host::config::load_config;
     #[cfg(feature = "yubihsm2")]

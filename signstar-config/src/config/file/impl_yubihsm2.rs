@@ -16,7 +16,6 @@ use signstar_crypto::{
 
 use crate::{
     config::{
-        AuthorizedKeyEntry,
         Config,
         ConfigAuthorizedKeyEntries,
         ConfigBuilder,
@@ -25,13 +24,12 @@ use crate::{
         MappingAuthorizedKeyEntry,
         MappingBackendUserSecrets,
         MappingSystemUserId,
-        SystemUserData,
-        SystemUserId,
         UserBackendConnection,
         UserBackendConnectionFilter,
         traits::NonAdminBackendUserIdFilter,
     },
     system::SystemConfig,
+    system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
     yubihsm2::YubiHsm2UserMapping,
 };
 

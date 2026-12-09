@@ -8,7 +8,7 @@ use log::{LevelFilter, debug};
 use nix::unistd::{User, geteuid};
 use rstest::rstest;
 use signstar_common::logging::setup_terminal_logging;
-use signstar_config::config::{Config, SystemUserId};
+use signstar_config::{config::Config, system_user::SystemUserId};
 use testresult::TestResult;
 
 /// Ensure that [`SystemUserId`] can be created from the current Unix user ("root").
@@ -61,9 +61,8 @@ fn config_first_existing_system_path_fails_on_missing_config() -> TestResult {
 mod no_backend {
     use signstar_common::system_user::get_home_base_dir_path;
     use signstar_config::{
-        config::{SystemUserConfigState, SystemUserData, SystemUserHostState},
         state::{StateDiff, StateDiffReport},
-        system::SystemUserDiff,
+        system_user::{SystemUserConfigState, SystemUserData, SystemUserDiff, SystemUserHostState},
         test::{
             ConfigFileConfig,
             ConfigFileLocation,
@@ -548,9 +547,9 @@ mod all_backends {
         run_command_as_user,
     };
     use signstar_config::{
-        config::{ConfigSystemUserIds, SystemUserConfigState, SystemUserHostState},
+        config::ConfigSystemUserIds,
         state::{StateDiff, StateDiffReport},
-        system::SystemUserDiff,
+        system_user::{SystemUserConfigState, SystemUserDiff, SystemUserHostState},
         test::{
             ConfigFileConfig,
             ConfigFileLocation,

@@ -19,14 +19,9 @@ use signstar_config::nethsm::NetHsmUserMapping;
 #[cfg(feature = "yubihsm2")]
 use signstar_config::yubihsm2::YubiHsm2UserMapping;
 use signstar_config::{
-    config::{
-        AuthorizedKeyEntry,
-        Config,
-        MappingAuthorizedKeyEntry,
-        MappingSystemUserId,
-        SystemUserId,
-    },
+    config::{Config, MappingAuthorizedKeyEntry, MappingSystemUserId},
     system::SystemUserMapping,
+    system_user::{AuthorizedKeyEntry, SystemUserId},
 };
 use signstar_crypto::passphrase::Passphrase;
 use sysinfo::{Pid, System};

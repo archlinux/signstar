@@ -13,27 +13,27 @@ use signstar_yubihsm2::{
     yubihsm::{Code, Id},
 };
 
-use crate::config::{
-    AuthorizedKeyEntry,
-    BackendDomainFilter,
-    BackendKeyIdFilter,
-    BackendUserIdFilter,
-    BackendUserIdKind,
-    ConfigAuthorizedKeyEntries,
-    ConfigSystemUserIds,
-    MappingAuthorizedKeyEntry,
-    MappingBackendDomain,
-    MappingBackendKeyId,
-    MappingBackendUserIds,
-    MappingBackendUserSecrets,
-    MappingSystemUserId,
-    SystemUserData,
-    SystemUserId,
-    duplicate_authorized_keys,
-    duplicate_backend_user_ids,
-    duplicate_domains,
-    duplicate_key_ids,
-    duplicate_system_user_ids,
+use crate::{
+    config::{
+        BackendDomainFilter,
+        BackendKeyIdFilter,
+        BackendUserIdFilter,
+        BackendUserIdKind,
+        ConfigAuthorizedKeyEntries,
+        ConfigSystemUserIds,
+        MappingAuthorizedKeyEntry,
+        MappingBackendDomain,
+        MappingBackendKeyId,
+        MappingBackendUserIds,
+        MappingBackendUserSecrets,
+        MappingSystemUserId,
+        duplicate_authorized_keys,
+        duplicate_backend_user_ids,
+        duplicate_domains,
+        duplicate_key_ids,
+        duplicate_system_user_ids,
+    },
+    system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
 };
 
 /// An error that may occur when using YubiHSM2 config objects.

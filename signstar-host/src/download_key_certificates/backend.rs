@@ -11,17 +11,20 @@ use signstar_common::{
     backend::BackendType,
     request_api::{Certificate, CertificateType},
 };
-use signstar_config::config::{
-    NonAdminBackendUserIdFilter,
-    NonAdminBackendUserIdKind,
-    SystemUserId,
-    UserBackendConnection,
-    UserBackendConnectionFilter,
-};
 #[cfg(feature = "nethsm")]
 use signstar_config::nethsm::{NetHsmUserMapping, nethsm_export::UserId};
 #[cfg(feature = "yubihsm2")]
 use signstar_config::yubihsm2::YubiHsm2UserMapping;
+use signstar_config::{
+    config::{
+        NonAdminBackendUserIdFilter,
+        NonAdminBackendUserIdKind,
+
+        UserBackendConnection,
+        UserBackendConnectionFilter,
+    },
+    system_user::SystemUserId,
+};
 use signstar_crypto::{
     key::{CryptographicKeyContext, SigningKeySetup},
     signer::traits::RawSigningKey,

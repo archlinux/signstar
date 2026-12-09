@@ -5,7 +5,7 @@ use std::path::PathBuf;
 #[cfg(feature = "nethsm")]
 use nethsm::{KeyId, NamespaceId, SystemWideUserId, UserId};
 
-use crate::config::{Config, SystemUserId};
+use crate::{config::Config, system_user::SystemUserId};
 
 /// An error that may occur when using a Signstar configuration.
 #[derive(Debug, thiserror::Error)]
@@ -88,20 +88,6 @@ pub enum Error {
         tag: String,
         /// The optional name of a namespace in which `tag` is used more than once.
         namespace: Option<NamespaceId>,
-    },
-
-    /// A system username is invalid
-    #[error("The system user name {name} is invalid")]
-    InvalidSystemUserName {
-        /// The invalid system user name.
-        name: String,
-    },
-
-    /// An entry in authorized_keys is invalid.
-    #[error("The SSH authorized key \"{entry}\" is invalid")]
-    InvalidAuthorizedKeyEntry {
-        /// A string that represents an invalid SSH public key.
-        entry: String,
     },
 
     /// A [`UserId`] is used both for a user in the [`Metrics`][`nethsm::UserRole::Metrics`] and

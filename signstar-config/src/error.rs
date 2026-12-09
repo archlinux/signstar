@@ -233,6 +233,10 @@ pub enum Error {
     #[error(transparent)]
     SystemConfig(#[from] crate::system::Error),
 
+    /// An error occurred with a system user.
+    #[error(transparent)]
+    SystemUser(#[from] crate::system_user::Error),
+
     /// A YubiHSM2 configuration object error occurred.
     #[cfg(feature = "yubihsm2")]
     #[error("YubiHSM2 configuration object error: {0}")]
