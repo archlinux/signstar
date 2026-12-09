@@ -1,9 +1,23 @@
 //! Configuration objects for system users and functionality.
 
-use std::collections::{BTreeSet, HashSet};
+use std::{
+    collections::{BTreeMap, BTreeSet, HashSet},
+    hash::Hash,
+    str::FromStr,
+    time::SystemTime,
+};
 
 use garde::Validate;
-use serde::{Deserialize, Serialize};
+use jiff::Timestamp as JiffTimestamp;
+use pgp::{
+    composed::{Deserializable, SignedPublicKey},
+    types::{KeyDetails, Timestamp},
+};
+use rpgpie::{
+    certificate::{Certificate, Checked},
+    key::ComponentKeyPub,
+};
+use serde::{Deserialize, Serialize, ser::Error as SerdeSerError};
 use signstar_crypto::{AdministrativeSecretHandling, NonAdministrativeSecretHandling};
 
 use super::Error;
@@ -19,6 +33,150 @@ use crate::{
     system_user::{AuthorizedKeyEntry, SystemUserData, SystemUserId},
 };
 
+/// An OpenPGP certificate as an ASCII-armored string.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq)]
+#[serde(try_from = "String")]
+pub struct OpenpgpCertificate(Box<Certificate>);
+
+impl OpenpgpCertificate {
+    /// Writes `self` as an ASCII armored string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, if
+    ///
+    /// - saving `self` as an ASCII armored byte vector fails
+    /// - the created ASCII armored byte vector contains non-UTF-8 characters
+    pub fn to_armored_string(&self) -> Result<String, crate::Error> {
+        let buffer = {
+            let mut buffer = Vec::new();
+            self.0
+                .save(true, &mut buffer)
+                .map_err(|source| Error::Rpgpie {
+                    context: "saving an OpenPGP certificate as ASCII armored string".to_string(),
+                    source,
+                })?;
+
+            buffer
+        };
+
+        Ok(
+            String::from_utf8(buffer).map_err(|source| Error::Utf8String {
+                context: "converting an ASCII armored OpenPGP certificate to a string".to_string(),
+                source,
+            })?,
+        )
+    }
+
+    /// Returns all valid component keys for encryption at a `timestamp`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, if `timestamp` cannot be converted to an OpenPGP timestamp.
+    pub(crate) fn valid_encryption_keys_at(
+        &self,
+        timestamp: JiffTimestamp,
+    ) -> Result<Vec<ComponentKeyPub>, crate::Error> {
+        let checked_certificate = Checked::new(*self.0.clone());
+
+        let timestamp = {
+            let system_time = SystemTime::try_from(timestamp).map_err(|source| Error::Jiff {
+                context: "converting a jiff timestamp into system time".to_string(),
+                source,
+            })?;
+            Timestamp::try_from(system_time).map_err(|source| Error::PgpTimestamp {
+                context: "creating an OpenPGP timestamp from a system timestamp".to_string(),
+                source,
+            })?
+        };
+
+        Ok(checked_certificate.valid_encryption_capable_component_keys_at(timestamp))
+    }
+
+    /// Checks whether `self` has at least one valid component key for encryption at a `timestamp`.
+    ///
+    /// # Note
+    ///
+    /// Delegates to [`Self::valid_encryption_keys_at`] to retrieve all valid component keys for
+    /// encryption at `timestamp`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, if
+    ///
+    /// - [`Self::valid_encryption_keys_at`] fails
+    /// - there is no valid OpenPGP component key for encryption at `timestamp`
+    pub(crate) fn has_valid_encryption_key_at(
+        &self,
+        timestamp: JiffTimestamp,
+    ) -> Result<(), crate::Error> {
+        let encryption_keys = self.valid_encryption_keys_at(timestamp)?;
+
+        if encryption_keys.is_empty() {
+            return Err(Error::OpenpgpNoValidEncryptionComponentKey {
+                timestamp,
+                fingerprint: self.0.fingerprint(),
+            }
+            .into());
+        }
+
+        Ok(())
+    }
+}
+
+impl FromStr for OpenpgpCertificate {
+    type Err = crate::Error;
+
+    /// Creates a new [`OpenpgpCertificate`] from an ASCII-armored string.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error, if parsing a single OpenPGP certificate from `s` fails.
+    fn from_str(s: &str) -> Result<Self, Self::Err> {
+        let (public_key, _headers) =
+            SignedPublicKey::from_armor_single(s.as_bytes()).map_err(|source| Error::Pgp {
+                context: "parsing an OpenPGP public key from string".to_string(),
+                source,
+            })?;
+
+        Ok(Self(Box::new(Certificate::from(public_key))))
+    }
+}
+
+impl Hash for OpenpgpCertificate {
+    /// Feeds `self` into the given hasher.
+    ///
+    /// # Warning
+    ///
+    /// This is a naive implementation of [`Hash`], as it only relies on the certificate's
+    /// fingerprint. This does not guard against encryption component keys being used in several
+    /// certificates. Separate validation ensures, that no two certificates use the same component
+    /// key for encryption.
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        self.0.fingerprint().hash(state)
+    }
+}
+
+impl Serialize for OpenpgpCertificate {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: serde::Serializer,
+    {
+        let string = self
+            .to_armored_string()
+            .map_err(|source| SerdeSerError::custom(source.to_string()))?;
+        serializer.serialize_str(string.as_str())
+    }
+}
+
+impl TryFrom<String> for OpenpgpCertificate {
+    type Error = crate::Error;
+
+    fn try_from(value: String) -> Result<Self, Self::Error> {
+        value.parse()
+    }
+}
+
 /// Mappings for system users.
 ///
 /// # Note
@@ -29,6 +187,9 @@ use crate::{
 pub enum SystemUserMapping {
     /// A user for up and downloading shares of a shared secret.
     ShareHolder {
+        /// The OpenPGP certificate for which the share will be encrypted.
+        openpgp_cert: OpenpgpCertificate,
+
         /// The list of SSH public keys used for connecting to the `system_user`.
         ssh_authorized_key: AuthorizedKeyEntry,
 
@@ -117,6 +278,7 @@ impl<'a> From<&'a SystemUserMapping> for SystemUserData<'a> {
             SystemUserMapping::ShareHolder {
                 system_user,
                 ssh_authorized_key,
+                ..
             } => Self::HostShareholder {
                 system_user,
                 ssh_authorized_key,
@@ -298,6 +460,137 @@ impl SystemConfig {
     pub fn mappings(&self) -> &BTreeSet<SystemUserMapping> {
         &self.mappings
     }
+
+    /// Validates the use of OpenPGP certificates in all system user mappings.
+    pub fn validate_openpgp_certs(&self, timestamp: JiffTimestamp) -> Result<(), crate::Error> {
+        let certificates_users = self
+            .mappings()
+            .iter()
+            .filter_map(|mapping| {
+                if let SystemUserMapping::ShareHolder {
+                    openpgp_cert,
+                    system_user,
+                    ..
+                } = mapping
+                {
+                    Some((openpgp_cert, system_user))
+                } else {
+                    None
+                }
+            })
+            .collect::<Vec<_>>();
+
+        // Ensures that there are no duplicate certificate fingerprints.
+        {
+            let duplicate_cert_fingerprints: BTreeMap<String, BTreeSet<SystemUserId>> = {
+                let mut cert_fingerprints: BTreeMap<String, BTreeSet<&SystemUserId>> =
+                    BTreeMap::new();
+
+                for (certificate, user) in certificates_users.iter() {
+                    let Some(users) =
+                        cert_fingerprints.get_mut(&certificate.0.fingerprint().to_string())
+                    else {
+                        cert_fingerprints.insert(
+                            certificate.0.fingerprint().to_string(),
+                            BTreeSet::from_iter([*user]),
+                        );
+                        continue;
+                    };
+                    users.insert(*user);
+                }
+
+                cert_fingerprints
+                    .into_iter()
+                    .filter_map(|(fingerprint, users)| {
+                        if users.len() > 1 {
+                            Some((
+                                fingerprint,
+                                users.into_iter().cloned().collect::<BTreeSet<_>>(),
+                            ))
+                        } else {
+                            None
+                        }
+                    })
+                    .collect()
+            };
+            if !duplicate_cert_fingerprints.is_empty() {
+                return Err(Error::DuplicateOpenpgpCertificateFingerprint {
+                    duplicates: duplicate_cert_fingerprints,
+                }
+                .into());
+            }
+        }
+        // Ensures that each OpenPGP certificate has at least one valid component key for encryption
+        // at `timestamp`.
+        let encryption_component_keys = {
+            let mut certificates = Vec::new();
+            for (certificate, system_user) in certificates_users {
+                let encryption_keys = certificate.valid_encryption_keys_at(timestamp)?;
+                if encryption_keys.is_empty() {
+                    return Err(Error::OpenpgpNoValidEncryptionComponentKey {
+                        timestamp,
+                        fingerprint: certificate.0.fingerprint(),
+                    }
+                    .into());
+                }
+
+                let encryption_keys_and_users = encryption_keys
+                    .into_iter()
+                    .map(|component_key| {
+                        (
+                            component_key.fingerprint(),
+                            (certificate.0.fingerprint(), system_user),
+                        )
+                    })
+                    .collect::<Vec<_>>();
+                certificates.extend(encryption_keys_and_users);
+            }
+
+            let mut encryption_fingerprints: BTreeMap<String, BTreeSet<(String, &SystemUserId)>> =
+                BTreeMap::new();
+
+            for (component_fingerprint, (cert_fingerprint, user)) in certificates {
+                let component_fingerprint = component_fingerprint.to_string();
+                let cert_fingerprint = cert_fingerprint.to_string();
+                let Some(cert_match) = encryption_fingerprints.get_mut(&component_fingerprint)
+                else {
+                    encryption_fingerprints.insert(
+                        component_fingerprint,
+                        BTreeSet::from_iter([(cert_fingerprint, user)]),
+                    );
+                    continue;
+                };
+                cert_match.insert((cert_fingerprint, user));
+            }
+            encryption_fingerprints
+        };
+
+        let duplicate_encryption_fingerprints: BTreeMap<String, BTreeSet<(String, SystemUserId)>> =
+            encryption_component_keys
+                .into_iter()
+                .filter_map(|(component_fingerprint, cert_set)| {
+                    if cert_set.len() > 1 {
+                        Some((
+                            component_fingerprint,
+                            cert_set
+                                .into_iter()
+                                .map(|(fingerprint, user)| (fingerprint, user.clone()))
+                                .collect::<BTreeSet<_>>(),
+                        ))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+        if !duplicate_encryption_fingerprints.is_empty() {
+            return Err(Error::DuplicateOpenpgpEncryptionComponentKey {
+                duplicates: duplicate_encryption_fingerprints,
+            }
+            .into());
+        }
+
+        Ok(())
+    }
 }
 
 impl ConfigAuthorizedKeyEntries for SystemConfig {
@@ -329,6 +622,31 @@ mod tests {
 
     use super::*;
 
+    const OPENPGP_CERT_SHAREHOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder1.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER2: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder2.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER3: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder3.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER4: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder4.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER5: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder5.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER6: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder6.tpk"
+    ));
+
     #[test]
     fn administrative_secret_handling_default() {
         assert_eq!(
@@ -350,15 +668,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -375,15 +696,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -459,15 +783,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -484,15 +811,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user2@host3".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -509,11 +839,13 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -527,15 +859,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -549,15 +884,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder2".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder3".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -571,15 +909,18 @@ mod tests {
         BTreeSet::from_iter([
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "share-holder1".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user1@host5".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
             },
             SystemUserMapping::ShareHolder {
                 system_user: "wireguard-downloader".parse()?,
-                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user2@host3".parse()?
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user2@host3".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
@@ -634,35 +975,41 @@ mod tests {
     #[fixture]
     fn mappings() -> TestResult<BTreeSet<SystemUserMapping>> {
         Ok(BTreeSet::from_iter([
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder1".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?
-                    },
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder2".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
-                    },
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder3".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
-                    },
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder4".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINsej5PBntjmthtYKXUrPKwYKadruZMhvZE3EmVxbOwL user@host".parse()?
-                    },
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder5".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMmh08ZQTPRQS9NDNJY6zRVdjwSBwcPcefiXnAEtsgE user@host".parse()?
-                    },
-                    SystemUserMapping::ShareHolder {
-                        system_user: "share-holder6".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJAW0YOVnJHm5qqiZBvIwPc0GH1D7ALDGwDRsBZHWbGU user@host".parse()?
-                    },
-                    SystemUserMapping::WireguardDownload {
-                        system_user: "wireguard-downloader".parse()?,
-                        ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
-                    },
-                ]))
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder1".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
+            },
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder2".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
+            },
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder3".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
+            },
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder4".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINsej5PBntjmthtYKXUrPKwYKadruZMhvZE3EmVxbOwL user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER4.parse()?,
+            },
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder5".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJMmh08ZQTPRQS9NDNJY6zRVdjwSBwcPcefiXnAEtsgE user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER5.parse()?,
+            },
+            SystemUserMapping::ShareHolder {
+                system_user: "share-holder6".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJAW0YOVnJHm5qqiZBvIwPc0GH1D7ALDGwDRsBZHWbGU user@host".parse()?,
+                openpgp_cert: OPENPGP_CERT_SHAREHOLDER6.parse()?,
+            },
+            SystemUserMapping::WireguardDownload {
+                system_user: "wireguard-downloader".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
+            },
+        ]))
     }
 
     #[fixture]

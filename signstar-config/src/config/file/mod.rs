@@ -472,7 +472,7 @@ impl Config {
     pub fn to_yaml_string(&self) -> Result<String, crate::Error> {
         let options = ser_options! {
             compact_list_indent: false,
-            prefer_block_scalars: false,
+            folded_wrap_chars: 140,
             indent_step: 2,
         };
 
@@ -580,6 +580,19 @@ mod tests {
         system_user::{AuthorizedKeyEntry, SystemUserId},
     };
 
+    const OPENPGP_CERT_SHAREHOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder1.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER2: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder2.tpk"
+    ));
+    const OPENPGP_CERT_SHAREHOLDER3: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/shareholders/shareholder3.tpk"
+    ));
+
     const SNAPSHOT_PATH: &str = "fixtures/file/";
 
     /// Creates a default [`SystemConfig`] for testing purposes.
@@ -596,14 +609,17 @@ mod tests {
                 SystemUserMapping::ShareHolder {
                     system_user: "signstar-share-holder1".parse()?,
                     ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host".parse()?,
+                    openpgp_cert: OPENPGP_CERT_SHAREHOLDER1.parse()?,
                 },
                 SystemUserMapping::ShareHolder {
                     system_user: "signstar-share-holder2".parse()?,
                     ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host".parse()?,
+                    openpgp_cert: OPENPGP_CERT_SHAREHOLDER2.parse()?,
                 },
                 SystemUserMapping::ShareHolder {
                     system_user: "signstar-share-holder3".parse()?,
-                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?
+                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
+                    openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
                 },
                 SystemUserMapping::WireguardDownload {
                     system_user: "signstar-wireguard-download".parse()?,

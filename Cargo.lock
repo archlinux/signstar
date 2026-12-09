@@ -3594,7 +3594,7 @@ dependencies = [
  "aes-gcm 0.10.3",
  "aes-kw",
  "argon2 0.5.3",
- "base64 0.22.1",
+ "base64 0.21.7",
  "bitfields",
  "block-padding 0.3.3",
  "blowfish 0.9.1",
@@ -4220,6 +4220,25 @@ dependencies = [
  "libc",
  "rtoolbox",
  "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "rpgpie"
+version = "0.13.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7b1b6c5cd545a5f293b3534dfc95e81b2387cb6b727d2f653aeff9a2168d927c"
+dependencies = [
+ "hex",
+ "jiff",
+ "log",
+ "pgp",
+ "rand 0.8.8",
+ "rand_core 0.6.4",
+ "rsa 0.9.10",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "zeroize",
 ]
 
 [[package]]
@@ -4955,11 +4974,13 @@ dependencies = [
  "clap",
  "garde",
  "insta",
+ "jiff",
  "log",
  "nethsm",
  "nix 0.32.0",
  "pgp",
  "pretty_assertions",
+ "rpgpie",
  "rstest",
  "serde",
  "serde-saphyr",

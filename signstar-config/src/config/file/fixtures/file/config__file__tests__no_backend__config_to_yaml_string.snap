@@ -12,12 +12,54 @@ system:
   non_admin_secret_handling: systemd-creds
   mappings:
     - share_holder:
+        openpgp_cert: |
+          -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+          xjMEaxmNnRYJKwYBBAHaRw8BAQdAMR9MQ/WObLTmnIQxBDd1kwMo/kFYs2UdzO6U
+          Zvm7Q3PNGHNoYXJlaG9sZGVyMUBleGFtcGxlLm9yZ8KYBBMWCABABQJrGY2dFiEE
+          2j4cGmuYFu3YdYBAOUHzuUL5MDYCGwMCHgEECwkIBwQVCgkIARYNJwkCCAIHAgkB
+          CAEHAQIZAQAKCRA5QfO5QvkwNnKPAQDOaw4lRLiJxF6ZRqHdFiau5EIb1N+kHeAl
+          rlDzN3+NmAEAqaNm5O6delXQwCQJkbS9bqX2YKJ0m3tbGjOx0tEAJAPOOARrGY2d
+          EgorBgEEAZdVAQUBAQdAS223feIZt9aByL8za8jCpFiUEfFOOSOkr8TXMCd5bToD
+          AQgHwngEGBYIACAFAmsZjZ0CGwwWIQTaPhwaa5gW7dh1gEA5QfO5QvkwNgAKCRA5
+          QfO5QvkwNot1AQCGDKJjrv4N9d/PBPqGbnsnth/913tPY26rkUSEdop6wQEA5pu9
+          7NNbaqR06wXEWLomejHAQQvYXV6N3Q59jJ4CnAA=
+          =jlQW
+          -----END PGP PUBLIC KEY BLOCK-----
         ssh_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b user@host
         system_user: signstar-share-holder1
     - share_holder:
+        openpgp_cert: |
+          -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+          xjMEaxmR3hYJKwYBBAHaRw8BAQdAu8aWGC51Aqs01+LN5GWkmgPw2NgEnniBe0bn
+          xdV7vx/NJ1NoYXJlaG9sZGVyMiA8c2hhcmVob2xkZXIyQGV4YW1wbGUub3JnPsKY
+          BBMWCABABQJrGZHeFiEE0KEFOqonE15I8QBgvTYnI0YFTF4CGwMCHgEECwkIBwQV
+          CgkIARYNJwkCCAIHAgkBCAEHAQIZAQAKCRC9NicjRgVMXvAVAP95ioVSmTw80eFi
+          FU869yoYfgiuvCqlTMNSJPpuuw+TngEAh4IIUsz4J9iktVG+hVuXcgBmjic92JML
+          oBxNH73EGgjOOARrGZHeEgorBgEEAZdVAQUBAQdAAgPLMa+jv8CQL/kl2jAaOtpe
+          n6awEzxkL2xZW35+WQIDAQgHwngEGBYIACAFAmsZkd4CGwwWIQTQoQU6qicTXkjx
+          AGC9NicjRgVMXgAKCRC9NicjRgVMXhW1APwJaIxr1Q7C/CnbY6km1pb2r/krMq6U
+          OdtOj13GaPeoeAEAtCwf7Mc6tpzgyNba4BFXzE+KXw/9nW0/yTBeaQ6YnQA=
+          =f352
+          -----END PGP PUBLIC KEY BLOCK-----
         ssh_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDgwGfIRBAsOUuDEZw/uJQZSwOYr4sg2DAZpcc7MfOj user@host
         system_user: signstar-share-holder2
     - share_holder:
+        openpgp_cert: |
+          -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+          xjMEaxmRzxYJKwYBBAHaRw8BAQdAMApdQdbbIGOxK9O7ToMrrhYP+8VfLnQMTCFH
+          QdWG8JbNJ1NoYXJlaG9sZGVyMyA8c2hhcmVob2xkZXIzQGV4YW1wbGUub3JnPsKY
+          BBMWCABABQJrGZHPFiEENxRBNREgJJ6bjGISS1/cYM+uFEcCGwMCHgEECwkIBwQV
+          CgkIARYNJwkCCAIHAgkBCAEHAQIZAQAKCRBLX9xgz64UR+MWAQCuMD/AmMiCHl1F
+          U2KtvMZuwpN8GdEX8XNViZw57AFxWwEA5RTwIZGOZ8Z0NtVBMg/ZBa+/26KVySv7
+          oqbJQStDKQ/OOARrGZHPEgorBgEEAZdVAQUBAQdAKpUptnFJd0tQ1yA00Bg4Q6Ds
+          wvcueaejmGVJXd4IYAsDAQgHwngEGBYIACAFAmsZkc8CGwwWIQQ3FEE1ESAknpuM
+          YhJLX9xgz64URwAKCRBLX9xgz64UR1lrAP9hgAscEiPH2s3Z2dUnREzcpXAFo1r/
+          c0RS/nivf7GoyAD+OYnzOioufsj+k0Heiv1MFaGzpRU0t1xNVDgu6HMcEwc=
+          =mj92
+          -----END PGP PUBLIC KEY BLOCK-----
         ssh_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host
         system_user: signstar-share-holder3
     - wireguard_download:
