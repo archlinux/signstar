@@ -19,7 +19,7 @@ digest_0_10_for_rpgp = { version = "<0.11", package = "digest", features = [
 ] }
 ed25519-dalek = { workspace = true, features = ["pem", "pkcs8"] }
 ed25519-dalek_2_for_rpgp = { version = "2", package = "ed25519-dalek" }
-email_address = "0.2.9"
+email_address = "0.3.0"
 k256 = "0.14.0"
 log.workspace = true
 nethsm-sdk-rs = { workspace = true, optional = true }
