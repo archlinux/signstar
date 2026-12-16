@@ -157,6 +157,18 @@ impl TryFrom<String> for OpenpgpCertificate {
 #[derive(Clone, Debug, Deserialize, Eq, Hash, PartialEq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SystemUserMapping {
+    /// A user for up and downloading the administrative credentials.
+    AdminCredsHolder {
+        /// The OpenPGP certificate for which the administrative credentials will be encrypted.
+        openpgp_cert: OpenpgpCertificate,
+
+        /// The SSH public key used for connecting to the `system_user`.
+        ssh_authorized_key: AuthorizedKeyEntry,
+
+        /// The name of the system user.
+        system_user: SystemUserId,
+    },
+
     /// A user for up and downloading shares of a shared secret.
     ShareHolder {
         /// The OpenPGP certificate for which the share will be encrypted.
@@ -184,6 +196,16 @@ impl Ord for SystemUserMapping {
     fn cmp(&self, other: &Self) -> std::cmp::Ordering {
         match (self, other) {
             (
+                SystemUserMapping::AdminCredsHolder {
+                    system_user: self_system_user,
+                    ..
+                },
+                SystemUserMapping::AdminCredsHolder {
+                    system_user: other_system_user,
+                    ..
+                },
+            ) => self_system_user.cmp(other_system_user),
+            (
                 SystemUserMapping::ShareHolder {
                     system_user: self_system_user,
                     ..
@@ -204,12 +226,22 @@ impl Ord for SystemUserMapping {
                 },
             ) => self_system_user.cmp(other_system_user),
             (
+                SystemUserMapping::AdminCredsHolder { .. },
+                SystemUserMapping::WireguardDownload { .. },
+            )
+            | (SystemUserMapping::AdminCredsHolder { .. }, SystemUserMapping::ShareHolder { .. })
+            | (
                 SystemUserMapping::ShareHolder { .. },
                 SystemUserMapping::WireguardDownload { .. },
             ) => std::cmp::Ordering::Less,
             (
                 SystemUserMapping::WireguardDownload { .. },
                 SystemUserMapping::ShareHolder { .. },
+            )
+            | (SystemUserMapping::ShareHolder { .. }, SystemUserMapping::AdminCredsHolder { .. })
+            | (
+                SystemUserMapping::WireguardDownload { .. },
+                SystemUserMapping::AdminCredsHolder { .. },
             ) => std::cmp::Ordering::Greater,
         }
     }
@@ -224,7 +256,10 @@ impl PartialOrd for SystemUserMapping {
 impl MappingAuthorizedKeyEntry for SystemUserMapping {
     fn authorized_key_entry(&self) -> Option<&AuthorizedKeyEntry> {
         match self {
-            Self::ShareHolder {
+            Self::AdminCredsHolder {
+                ssh_authorized_key, ..
+            }
+            | Self::ShareHolder {
                 ssh_authorized_key, ..
             }
             | Self::WireguardDownload {
@@ -237,9 +272,9 @@ impl MappingAuthorizedKeyEntry for SystemUserMapping {
 impl MappingSystemUserId for SystemUserMapping {
     fn system_user_id(&self) -> Option<&SystemUserId> {
         match self {
-            Self::ShareHolder { system_user, .. } | Self::WireguardDownload { system_user, .. } => {
-                Some(system_user)
-            }
+            Self::AdminCredsHolder { system_user, .. }
+            | Self::ShareHolder { system_user, .. }
+            | Self::WireguardDownload { system_user, .. } => Some(system_user),
         }
     }
 }
@@ -247,6 +282,14 @@ impl MappingSystemUserId for SystemUserMapping {
 impl<'a> From<&'a SystemUserMapping> for SystemUserData<'a> {
     fn from(value: &'a SystemUserMapping) -> Self {
         match value {
+            SystemUserMapping::AdminCredsHolder {
+                ssh_authorized_key,
+                system_user,
+                ..
+            } => Self::HostAdminCredsHolder {
+                system_user,
+                ssh_authorized_key,
+            },
             SystemUserMapping::ShareHolder {
                 system_user,
                 ssh_authorized_key,
@@ -301,11 +344,41 @@ fn validate_system_config_mappings(
             .filter(|mapping| matches!(mapping, SystemUserMapping::ShareHolder { .. }))
             .count();
 
-        // Collect issues around the use of SSS shareholders.
-        let mismatching_sss_shares = match admin_secret_handling {
+        // Get the number of user mappings that represent the holder of entire administrative
+        // credentials.
+        let num_admin_creds_holder = mappings
+            .iter()
+            .filter(|mapping| matches!(mapping, SystemUserMapping::AdminCredsHolder { .. }))
+            .count();
+
+        // Collect issues around the use of SSS shareholders and administrative credential holders.
+        let (mismatching_admin_creds_holder, mismatching_sss_shares) = match admin_secret_handling {
+            AdministrativeSecretHandling::Plaintext => (
+                if num_admin_creds_holder != 1 {
+                    Some(format!(
+                        "{num_admin_creds_holder} holders of the complete administrative credentials, but required is exactly one for plaintext administrative credentials"
+                    ))
+                } else {
+                    None
+                },
+                if num_shares != 0 {
+                    Some(format!(
+                        "{num_shares} SSS shareholders, but the administrative secret handling is plaintext"
+                    ))
+                } else {
+                    None
+                },
+            ),
             AdministrativeSecretHandling::ShamirsSecretSharing {
                 number_of_shares, ..
-            } => {
+            } => (
+                if num_admin_creds_holder != 0 {
+                    Some(format!(
+                        "{num_admin_creds_holder} holders of the complete administrative credentials, but there should be none, as Shamir's Secret Sharing is used"
+                    ))
+                } else {
+                    None
+                },
                 if number_of_shares.get() > num_shares {
                     Some(format!(
                         "only {num_shares} shareholders, but the SSS setup requires {}",
@@ -313,31 +386,30 @@ fn validate_system_config_mappings(
                     ))
                 } else {
                     None
-                }
-            }
-            AdministrativeSecretHandling::Plaintext => {
-                if num_shares != 0 {
+                },
+            ),
+            AdministrativeSecretHandling::SystemdCreds => (
+                if num_admin_creds_holder != 1 {
                     Some(format!(
-                        "{num_shares} SSS shareholders, but the administrative secret handling is plaintext"
+                        "{num_admin_creds_holder} holders of the complete administrative credentials, but required is exactly one for systemd-creds encrypted administrative credentials"
                     ))
                 } else {
                     None
-                }
-            }
-            AdministrativeSecretHandling::SystemdCreds => {
+                },
                 if num_shares != 0 {
                     Some(format!(
                         "{num_shares} SSS shareholders, but the administrative secret handling is systemd-creds"
                     ))
                 } else {
                     None
-                }
-            }
+                },
+            ),
         };
 
         let messages = [
             duplicate_system_user_ids,
             duplicate_authorized_keys,
+            mismatching_admin_creds_holder,
             mismatching_sss_shares,
         ];
         let error_messages = {
@@ -621,17 +693,18 @@ impl SystemConfig {
         let certificates_users = self
             .mappings()
             .iter()
-            .filter_map(|mapping| {
-                if let SystemUserMapping::ShareHolder {
+            .filter_map(|mapping| match mapping {
+                SystemUserMapping::AdminCredsHolder {
                     openpgp_cert,
                     system_user,
                     ..
-                } = mapping
-                {
-                    Some((openpgp_cert, system_user))
-                } else {
-                    None
                 }
+                | SystemUserMapping::ShareHolder {
+                    openpgp_cert,
+                    system_user,
+                    ..
+                } => Some((openpgp_cert, system_user)),
+                _ => None,
             })
             .collect::<Vec<_>>();
 
@@ -789,6 +862,14 @@ mod tests {
         env!("CARGO_MANIFEST_DIR"),
         "/../fixtures/openpgp/same-encryption-material-as-shareholder1.tpk"
     ));
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder1.tpk"
+    ));
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER2: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder2.tpk"
+    ));
 
     #[test]
     fn administrative_secret_handling_default() {
@@ -862,6 +943,11 @@ mod tests {
         AdministrativeSecretHandling::SystemdCreds,
         NonAdministrativeSecretHandling::Plaintext,
         BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
@@ -872,6 +958,11 @@ mod tests {
         AdministrativeSecretHandling::SystemdCreds,
         NonAdministrativeSecretHandling::SystemdCreds,
         BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
@@ -882,6 +973,11 @@ mod tests {
         AdministrativeSecretHandling::Plaintext,
         NonAdministrativeSecretHandling::Plaintext,
         BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
@@ -892,6 +988,11 @@ mod tests {
         AdministrativeSecretHandling::Plaintext,
         NonAdministrativeSecretHandling::SystemdCreds,
         BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
@@ -1099,6 +1200,36 @@ mod tests {
             },
         ]),
     )]
+    #[case::no_admin_creds_holders(
+        "Error message for SystemConfig::new with no mappings for holding administrative credentials",
+        AdministrativeSecretHandling::SystemdCreds,
+        BTreeSet::from_iter([
+            SystemUserMapping::WireguardDownload {
+                system_user: "wireguard-downloader".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
+            },
+        ]),
+    )]
+    #[case::multiple_admin_creds_holders(
+        "Error message for SystemConfig::new with duplicate mappings for holding administrative credentials",
+        AdministrativeSecretHandling::SystemdCreds,
+        BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER2.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMfct/eltK/9wC4tcE1Cc0PJic0V06PfRYjmDG2AyjUr user@host".parse()?,
+                system_user: "admin-creds-holder2".parse()?,
+            },
+            SystemUserMapping::WireguardDownload {
+                system_user: "wireguard-downloader".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
+            },
+        ]),
+    )]
     fn system_config_new_fails_validation(
         #[case] description: &str,
         #[case] admin_secret_handling: AdministrativeSecretHandling,
@@ -1184,6 +1315,36 @@ mod tests {
                 system_user: "share-holder3".parse()?,
                 ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILWqWyMCk5BdSl1c3KYoLEokKr7qNVPbI1IbBhgEBQj5 user@host".parse()?,
                 openpgp_cert: OPENPGP_CERT_SHAREHOLDER3.parse()?,
+            },
+            SystemUserMapping::WireguardDownload {
+                system_user: "wireguard-downloader".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
+            },
+        ]),
+    )]
+    #[case::plaintext_plaintext(
+        AdministrativeSecretHandling::Plaintext,
+        NonAdministrativeSecretHandling::Plaintext,
+        BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
+            },
+            SystemUserMapping::WireguardDownload {
+                system_user: "wireguard-downloader".parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host".parse()?,
+            },
+        ]),
+    )]
+    #[case::systemd_creds_plaintext(
+        AdministrativeSecretHandling::SystemdCreds,
+        NonAdministrativeSecretHandling::Plaintext,
+        BTreeSet::from_iter([
+            SystemUserMapping::AdminCredsHolder {
+                openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                system_user: "admin-creds-holder1".parse()?,
             },
             SystemUserMapping::WireguardDownload {
                 system_user: "wireguard-downloader".parse()?,

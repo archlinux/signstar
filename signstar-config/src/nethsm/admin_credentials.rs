@@ -481,7 +481,15 @@ mod tests {
     use testresult::TestResult;
 
     use super::*;
-    use crate::{config::ConfigBuilder, system::SystemConfig};
+    use crate::{
+        config::ConfigBuilder,
+        system::{SystemConfig, SystemUserMapping},
+    };
+
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder1.tpk"
+    ));
 
     #[fixture]
     fn nethsm_admin_credentials() -> TestResult<NetHsmAdminCredentials> {
@@ -526,6 +534,23 @@ mod tests {
         )?)
     }
 
+    /// Creates a default [`SystemConfig`] that uses plaintext for admin and non-admin credentials.
+    #[fixture]
+    fn system_config() -> TestResult<SystemConfig> {
+        Ok(SystemConfig::new(
+            1,
+            AdministrativeSecretHandling::Plaintext,
+            NonAdministrativeSecretHandling::Plaintext,
+            BTreeSet::from_iter([
+                SystemUserMapping::AdminCredsHolder {
+                    openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                    system_user: "admin-creds-holder1".parse()?,
+                },
+            ]),
+        )?)
+    }
+
     #[rstest]
     fn nethsm_admin_credentials_administrators_in_config(
         nethsm_admin_credentials: TestResult<NetHsmAdminCredentials>,
@@ -564,15 +589,12 @@ mod tests {
 
     /// Ensures, that creating [`NetHsmAdminCredentials`] from [`Config`] fails if it doesn't
     /// contain a section for NetHSM devices.
-    #[test]
-    fn nethsm_admin_credentials_try_from_config_fails_on_no_nethsm_config() -> TestResult {
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::new(),
-        )?)
-        .finish()?;
+    #[rstest]
+    fn nethsm_admin_credentials_try_from_config_fails_on_no_nethsm_config(
+        system_config: TestResult<SystemConfig>,
+    ) -> TestResult {
+        let system_config = system_config?;
+        let config = ConfigBuilder::new(system_config).finish()?;
 
         match NetHsmAdminCredentials::try_from(&config) {
             Err(crate::Error::Config(crate::config::Error::NetHsmSectionMissing)) => {}
@@ -590,12 +612,7 @@ mod tests {
     /// Ensures, that creating [`NetHsmAdminCredentials`] from [`Config`] succeeds if it contains
     /// a section for NetHSM devices.
     #[rstest]
-    #[case::only_system_wide_admin(ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::new(),
-        )?)
+    #[case::only_system_wide_admin(ConfigBuilder::new(system_config()?)
         .set_nethsm_config(NetHsmConfig::new(
             BTreeSet::from_iter([Connection::new(
                 "https://localhost".parse()?,
@@ -606,12 +623,7 @@ mod tests {
             ]),
         )?)
         .finish()?)]
-    #[case::system_wide_and_namespace_admins(ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::new(),
-        )?)
+    #[case::system_wide_and_namespace_admins(ConfigBuilder::new(system_config()?)
         .set_nethsm_config(NetHsmConfig::new(
             BTreeSet::from_iter([Connection::new(
                 "https://localhost".parse()?,

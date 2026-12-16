@@ -3,4 +3,6 @@ source: signstar-config/src/system/config.rs
 description: "Error message for SystemConfig::new with SSS shareholders but plaintext based admin credentials handling"
 expression: error_msg
 ---
-mappings: contains 3 SSS shareholders, but the administrative secret handling is plaintext
+mappings: contains multiple issues:
+⤷ 0 holders of the complete administrative credentials, but required is exactly one for plaintext administrative credentials
+⤷ 3 SSS shareholders, but the administrative secret handling is plaintext

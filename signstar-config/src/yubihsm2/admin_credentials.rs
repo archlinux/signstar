@@ -204,6 +204,7 @@ impl TryFrom<&Config> for YubiHsm2AdminCredentials {
 mod tests {
     use std::collections::BTreeSet;
 
+    use rstest::{fixture, rstest};
     use signstar_crypto::{AdministrativeSecretHandling, NonAdministrativeSecretHandling};
     #[cfg(feature = "_yubihsm2-mockhsm")]
     use signstar_yubihsm2::Connection;
@@ -212,7 +213,32 @@ mod tests {
     use super::*;
     #[cfg(feature = "_yubihsm2-mockhsm")]
     use crate::yubihsm2::YubiHsm2Config;
-    use crate::{config::ConfigBuilder, system::SystemConfig};
+    use crate::{
+        config::ConfigBuilder,
+        system::{SystemConfig, SystemUserMapping},
+    };
+
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder1.tpk"
+    ));
+
+    /// Creates a default [`SystemConfig`] that uses plaintext for admin and non-admin credentials.
+    #[fixture]
+    fn system_config() -> TestResult<SystemConfig> {
+        Ok(SystemConfig::new(
+            1,
+            AdministrativeSecretHandling::Plaintext,
+            NonAdministrativeSecretHandling::Plaintext,
+            BTreeSet::from_iter([
+                SystemUserMapping::AdminCredsHolder {
+                    openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                    system_user: "admin-creds-holder1".parse()?,
+                },
+            ]),
+        )?)
+    }
 
     #[test]
     fn yubihsm2_admin_credentials_new_succeeds() -> TestResult {
@@ -300,15 +326,12 @@ mod tests {
 
     /// Ensures, that creating [`YubiHsm2AdminCredentials`] from [`Config`] fails if it doesn't
     /// contain a section for YubiHSM2 devices.
-    #[test]
-    fn yubihsm2_admin_credentials_try_from_config_fails_on_no_yubihsm2_config() -> TestResult {
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::new(),
-        )?)
-        .finish()?;
+    #[rstest]
+    fn yubihsm2_admin_credentials_try_from_config_fails_on_no_yubihsm2_config(
+        system_config: TestResult<SystemConfig>,
+    ) -> TestResult {
+        let system_config = system_config?;
+        let config = ConfigBuilder::new(system_config).finish()?;
 
         match YubiHsm2AdminCredentials::try_from(&config) {
             Err(crate::Error::Config(crate::config::Error::YubiHsm2SectionMissing)) => {}
@@ -326,21 +349,19 @@ mod tests {
     /// Ensures, that creating [`YubiHsm2AdminCredentials`] from [`Config`] succeeds if it contains
     /// a section for YubiHSM2 devices.
     #[cfg(feature = "_yubihsm2-mockhsm")]
-    #[test]
-    fn yubihsm2_admin_credentials_try_from_config_succeeds() -> TestResult {
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::new(),
-        )?)
-        .set_yubihsm2_config(YubiHsm2Config::new(
-            BTreeSet::from_iter([Connection::Mock]),
-            BTreeSet::from_iter([YubiHsm2UserMapping::Admin {
-                authentication_key_id: 1,
-            }]),
-        )?)
-        .finish()?;
+    #[rstest]
+    fn yubihsm2_admin_credentials_try_from_config_succeeds(
+        system_config: TestResult<SystemConfig>,
+    ) -> TestResult {
+        let system_config = system_config?;
+        let config = ConfigBuilder::new(system_config)
+            .set_yubihsm2_config(YubiHsm2Config::new(
+                BTreeSet::from_iter([Connection::Mock]),
+                BTreeSet::from_iter([YubiHsm2UserMapping::Admin {
+                    authentication_key_id: 1,
+                }]),
+            )?)
+            .finish()?;
 
         let _ = YubiHsm2AdminCredentials::try_from(&config)?;
 

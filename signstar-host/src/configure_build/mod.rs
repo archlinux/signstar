@@ -650,6 +650,10 @@ impl FromStr for ConfigPath {
 /// [ForceCommand]: https://man.archlinux.org/man/sshd_config.5#ForceCommand
 #[derive(strum::AsRefStr, Debug, strum::Display, strum::EnumString, strum::VariantNames)]
 pub enum SshForceCommand {
+    /// Enforce calling `signstar-admin-creds` for handling administrative credentials.
+    #[strum(serialize = "signstar-admin-creds")]
+    AdminCreds,
+
     /// Enforce calling signstar-download-backup
     #[strum(serialize = "signstar-download-backup")]
     DownloadBackup,
@@ -686,6 +690,7 @@ pub enum SshForceCommand {
 impl From<&SystemUserMapping> for SshForceCommand {
     fn from(value: &SystemUserMapping) -> Self {
         match value {
+            SystemUserMapping::AdminCredsHolder { .. } => SshForceCommand::AdminCreds,
             SystemUserMapping::ShareHolder { .. } => SshForceCommand::Shareholder,
             SystemUserMapping::WireguardDownload { .. } => SshForceCommand::DownloadWireGuard,
         }

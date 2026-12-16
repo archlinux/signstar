@@ -1,0 +1,6 @@
+---
+source: signstar-config/src/system/config.rs
+description: "Error message for SystemConfig::new with duplicate mappings for holding administrative credentials"
+expression: error_msg
+---
+mappings: contains 2 holders of the complete administrative credentials, but required is exactly one for systemd-creds encrypted administrative credentials
