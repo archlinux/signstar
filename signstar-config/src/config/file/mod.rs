@@ -472,7 +472,7 @@ impl Config {
     pub fn to_yaml_string(&self) -> Result<String, crate::Error> {
         let options = ser_options! {
             compact_list_indent: false,
-            prefer_block_scalars: false,
+            folded_wrap_chars: 140,
             indent_step: 2,
         };
 
