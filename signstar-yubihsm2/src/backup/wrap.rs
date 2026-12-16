@@ -168,7 +168,7 @@ impl TryFrom<PlainWrappedDataWithKey<'_, '_>> for YubiHsm2Wrap {
 type Aes128Ccm = Ccm<Aes128, U16, U13>;
 
 /// The representation of wrapped (encrypted) data of a YubiHSM2.
-#[derive(Debug)]
+#[derive(Debug, Eq, PartialEq)]
 pub struct YubiHsm2Wrap {
     wrapped: Vec<u8>,
 }
