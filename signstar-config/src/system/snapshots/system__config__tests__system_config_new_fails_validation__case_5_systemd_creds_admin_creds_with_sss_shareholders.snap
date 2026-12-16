@@ -3,4 +3,6 @@ source: signstar-config/src/system/config.rs
 description: "Error message for SystemConfig::new with SSS shareholders but systemd-creds based admin credentials handling"
 expression: error_msg
 ---
-mappings: contains 3 SSS shareholders, but the administrative secret handling is systemd-creds
+mappings: contains multiple issues:
+⤷ 0 holders of the complete administrative credentials, but required is exactly one for systemd-creds encrypted administrative credentials
+⤷ 3 SSS shareholders, but the administrative secret handling is systemd-creds

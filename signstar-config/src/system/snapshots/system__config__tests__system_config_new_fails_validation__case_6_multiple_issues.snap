@@ -6,4 +6,5 @@ expression: error_msg
 mappings: contains multiple issues:
 ⤷ the duplicate system user IDs "share-holder1", "wireguard-downloader"
 ⤷ the duplicate SSH public keys "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAN54Gd1jMz+yNDjBRwX1SnOtWuUsVF64RJIeYJ8DI7b", "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt"
+⤷ 0 holders of the complete administrative credentials, but required is exactly one for systemd-creds encrypted administrative credentials
 ⤷ 3 SSS shareholders, but the administrative secret handling is systemd-creds

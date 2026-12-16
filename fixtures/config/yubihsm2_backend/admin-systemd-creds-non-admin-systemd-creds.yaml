@@ -3,6 +3,24 @@ system:
   admin_secret_handling: systemd-creds
   non_admin_secret_handling: systemd-creds
   mappings:
+    - admin_creds_holder:
+        openpgp_cert: |
+          -----BEGIN PGP PUBLIC KEY BLOCK-----
+
+          xjMEayO9PxYJKwYBBAHaRw8BAQdAkAcdkZEzSJMVLdCCDwvkLAOQhsQ93LXUD1gH
+          dN3oHMvNREFkbWluaXN0cmF0aXZlIENyZWRlbnRpYWxzIEhvbGRlcjEgPGFkbWlu
+          LWNyZWRzLWhvbGRlcjFAZXhhbXBsZS5vcmc+wpgEExYIAEAFAmsjvT8WIQT6BRSv
+          LHj4WEzPUDb33MwmWlT/MQIbAwIeAQQLCQgHBBUKCQgBFg0nCQIIAgcCCQEIAQcB
+          AhkBAAoJEPfczCZaVP8xTsgA/ir243xM7W5AJ9C6AX4wKKnbSjNrk/bLHhsvBwKi
+          ReMqAP4qBBhbt9EBbH9a/oJjgyq805r6sd9saW6K+IOSHbOBAM44BGsjvT8SCisG
+          AQQBl1UBBQEBB0Acg+oEuY9noMR4PiQgRtDbRmxGkIcP8+x3E4q9oDs0IgMBCAfC
+          eAQYFggAIAUCayO9PwIbDBYhBPoFFK8sePhYTM9QNvfczCZaVP8xAAoJEPfczCZa
+          VP8xWAABANpTmeHqmuYi/NbjuhBqxBmkDfvfYyBLy5vFCWNwasA0AP9NxoGMrbJP
+          l7do1nZVOLWXh6iQHoJoeq0FMOoI/6LoCg==
+          =Ut0r
+          -----END PGP PUBLIC KEY BLOCK-----
+        ssh_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host
+        system_user: signstar-admin-creds-holder1
     - wireguard_download:
         ssh_authorized_key: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOh9BTe81DC6A0YZALsq9dWcyl6xjjqlxWPwlExTFgBt user@host
         system_user: signstar-wireguard-download

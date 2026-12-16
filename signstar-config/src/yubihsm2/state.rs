@@ -845,17 +845,20 @@ mod tests {
     use super::*;
     use crate::{
         admin_credentials::AdminCredentials,
+        config::{Config, ConfigBuilder},
         state::{StateDiff, StateDiffReport},
+        system::{SystemConfig, SystemUserMapping},
         yubihsm2::{
             YubiHsm2Config,
             YubiHsm2UserMapping,
             admin_credentials::YubiHsm2AdminCredentials,
         },
-        {
-            config::{Config, ConfigBuilder},
-            system::SystemConfig,
-        },
     };
+
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder1.tpk"
+    ));
 
     const SNAPSHOT_PATH: &str = "fixtures/state/";
 
@@ -924,17 +927,35 @@ mod tests {
         )?)
     }
 
-    /// Creates a default [`Confi`].
+    /// Creates a default [`SystemConfig`] that uses plaintext for admin and non-admin credentials.
     #[fixture]
-    fn config(yubihsm2_config: TestResult<YubiHsm2Config>) -> TestResult<Config> {
-        Ok(ConfigBuilder::new(SystemConfig::new(
+    fn system_config() -> TestResult<SystemConfig> {
+        Ok(SystemConfig::new(
             1,
             AdministrativeSecretHandling::Plaintext,
             NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::from_iter([]),
+            BTreeSet::from_iter([
+                SystemUserMapping::AdminCredsHolder {
+                    openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                    system_user: "admin-creds-holder1".parse()?,
+                },
+            ]),
         )?)
-        .set_yubihsm2_config(yubihsm2_config?)
-        .finish()?)
+    }
+
+    /// Creates a default [`Config`].
+    #[fixture]
+    fn config(
+        system_config: TestResult<SystemConfig>,
+        yubihsm2_config: TestResult<YubiHsm2Config>,
+    ) -> TestResult<Config> {
+        let system_config = system_config?;
+        let yubihsm2_config = yubihsm2_config?;
+
+        Ok(ConfigBuilder::new(system_config)
+            .set_yubihsm2_config(yubihsm2_config)
+            .finish()?)
     }
 
     /// Creates a [`YubiHsm2Config`], without non-admin users.
@@ -1512,19 +1533,16 @@ mod tests {
     #[rstest]
     fn yubihsm2_diff_diff_fails_on_unprovisioned_backend(
         connector: Connector,
+        system_config: TestResult<SystemConfig>,
         yubihsm2_config: TestResult<YubiHsm2Config>,
         yubihsm2_admin_credentials: TestResult<YubiHsm2AdminCredentials>,
     ) -> TestResult {
         let yubihsm2_admin_credentials = yubihsm2_admin_credentials?;
+        let system_config = system_config?;
         let yubihsm2_config = yubihsm2_config?;
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::from_iter([]),
-        )?)
-        .set_yubihsm2_config(yubihsm2_config.clone())
-        .finish()?;
+        let config = ConfigBuilder::new(system_config)
+            .set_yubihsm2_config(yubihsm2_config.clone())
+            .finish()?;
         let Some(backend) =
             YubiHsm2Backend::new(connector.clone(), &yubihsm2_admin_credentials, &config)?
         else {

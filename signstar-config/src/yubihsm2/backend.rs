@@ -1539,9 +1539,32 @@ mod tests {
 
     use super::*;
     use crate::{
+        config::ConfigBuilder,
+        system::{SystemConfig, SystemUserMapping},
         yubihsm2::{YubiHsm2Config, YubiHsm2UserMapping, state::YubiHsm2BackendState},
-        {config::ConfigBuilder, system::SystemConfig},
     };
+
+    const OPENPGP_CERT_ADMIN_CREDS_HOLDER1: &str = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../fixtures/openpgp/admin-creds-holder1.tpk"
+    ));
+
+    /// Creates a default [`SystemConfig`] that uses plaintext for admin and non-admin credentials.
+    #[fixture]
+    fn system_config() -> TestResult<SystemConfig> {
+        Ok(SystemConfig::new(
+            1,
+            AdministrativeSecretHandling::Plaintext,
+            NonAdministrativeSecretHandling::Plaintext,
+            BTreeSet::from_iter([
+                SystemUserMapping::AdminCredsHolder {
+                    openpgp_cert: OPENPGP_CERT_ADMIN_CREDS_HOLDER1.parse()?,
+                    ssh_authorized_key: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAICc0ao/ZsdXvW7yov3nJEaaTHbq7TGNEB8g8Gnx8/ENA user@host".parse()?,
+                    system_user: "admin-creds-holder1".parse()?,
+                },
+            ]),
+        )?)
+    }
 
     /// Creates a MockHSM [`Connector`].
     #[fixture]
@@ -1599,16 +1622,15 @@ mod tests {
 
     /// Creates a simple [`Config`] with [`YubiHsm2Config`].
     #[fixture]
-    fn signstar_config(yubihsm2_config: TestResult<YubiHsm2Config>) -> TestResult<Config> {
+    fn signstar_config(
+        system_config: TestResult<SystemConfig>,
+        yubihsm2_config: TestResult<YubiHsm2Config>,
+    ) -> TestResult<Config> {
+        let system_config = system_config?;
         let yubihsm2_config = yubihsm2_config?;
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            signstar_crypto::AdministrativeSecretHandling::Plaintext,
-            signstar_crypto::NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::from_iter([]),
-        )?)
-        .set_yubihsm2_config(yubihsm2_config)
-        .finish()?;
+        let config = ConfigBuilder::new(system_config)
+            .set_yubihsm2_config(yubihsm2_config)
+            .finish()?;
 
         Ok(config)
     }
@@ -1862,19 +1884,16 @@ mod tests {
     )]
     fn yubihsm2_backend_sync_succeeds(
         connector: Connector,
+        system_config: TestResult<SystemConfig>,
         #[case] admin_credentials: YubiHsm2AdminCredentials,
         #[case] yubihsm2_config: YubiHsm2Config,
     ) -> TestResult {
         setup_terminal_logging(LevelFilter::Debug)?;
+        let system_config = system_config?;
 
-        let config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            AdministrativeSecretHandling::Plaintext,
-            NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::from_iter([]),
-        )?)
-        .set_yubihsm2_config(yubihsm2_config)
-        .finish()?;
+        let config = ConfigBuilder::new(system_config)
+            .set_yubihsm2_config(yubihsm2_config)
+            .finish()?;
         let Some(backend) = YubiHsm2Backend::new(connector, &admin_credentials, &config)? else {
             panic!("No YubiHsm2Config in the provided Signstar config");
         };
@@ -2030,16 +2049,12 @@ mod tests {
     #[rstest]
     fn yubihsm2_backend_new_fails_on_missing_yubihsm2_config(
         connector: Connector,
+        system_config: TestResult<SystemConfig>,
         admin_credentials: TestResult<YubiHsm2AdminCredentials>,
     ) -> TestResult {
         let admin_credentials = admin_credentials?;
-        let signstar_config = ConfigBuilder::new(SystemConfig::new(
-            1,
-            signstar_crypto::AdministrativeSecretHandling::Plaintext,
-            signstar_crypto::NonAdministrativeSecretHandling::Plaintext,
-            BTreeSet::from_iter([]),
-        )?)
-        .finish()?;
+        let system_config = system_config?;
+        let signstar_config = ConfigBuilder::new(system_config).finish()?;
 
         match YubiHsm2Backend::new(connector, &admin_credentials, &signstar_config) {
             Ok(None) => {}

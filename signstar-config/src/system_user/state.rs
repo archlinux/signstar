@@ -90,6 +90,14 @@ pub enum SystemUserData<'a> {
         ssh_authorized_key: &'a AuthorizedKeyEntry,
     },
 
+    /// The system user is used to up and download the admin credentials.
+    HostAdminCredsHolder {
+        /// The system user.
+        system_user: &'a SystemUserId,
+        /// The SSH authorized key for `system_user`.
+        ssh_authorized_key: &'a AuthorizedKeyEntry,
+    },
+
     /// The system user is used to handle shares of a shared secret.
     HostShareholder {
         /// The system user.
@@ -124,6 +132,7 @@ impl<'a> SystemUserData<'a> {
             | Self::BackendMetrics { system_user, .. }
             | Self::BackendSign { system_user, .. }
             | Self::BackendUpdate { system_user, .. }
+            | Self::HostAdminCredsHolder { system_user, .. }
             | Self::HostDownloadNetworkConfig { system_user, .. }
             | Self::HostShareholder { system_user, .. } => system_user,
         }
@@ -143,6 +152,9 @@ impl<'a> SystemUserData<'a> {
                 ssh_authorized_key, ..
             }
             | Self::BackendSign {
+                ssh_authorized_key, ..
+            }
+            | Self::HostAdminCredsHolder {
                 ssh_authorized_key, ..
             }
             | Self::HostDownloadNetworkConfig {
@@ -192,6 +204,7 @@ impl<'a> Display for SystemUserData<'a> {
                 Self::BackendMetrics { .. } => "for backend metrics",
                 Self::BackendSign { .. } => "for signing using a backend",
                 Self::BackendUpdate { .. } => "for backend updates",
+                Self::HostAdminCredsHolder { .. } => "for handling of admin credentials",
                 Self::HostDownloadNetworkConfig { .. } => "for downloading host network config",
                 Self::HostShareholder { .. } => "for handling shares of a shared secret",
                 Self::Unknown { .. } => "for unknown use",
