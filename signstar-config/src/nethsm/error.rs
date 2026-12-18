@@ -56,7 +56,7 @@ pub enum Error {
         namespace: NamespaceId,
 
         /// The URL of the NetHSM backend.
-        url: Url,
+        url: Box<Url>,
     },
 
     /// A namespaced key misses a tag.
@@ -189,7 +189,7 @@ pub enum Error {
     #[error("The NetHSM at {url} has an unknown system state: {system_state}")]
     UnknownSystemState {
         /// The URL of the NetHSM with an unknown state.
-        url: Url,
+        url: Box<Url>,
 
         /// The unknown system state of the NetHSM.
         system_state: nethsm::SystemState,

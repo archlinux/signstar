@@ -159,7 +159,7 @@ fn get_first_available_namespace_admin(
     if checked_namespace_admins.is_empty() {
         return Err(Error::NamespaceHasNoAdmin {
             namespace: namespace.clone(),
-            url: nethsm.get_url(),
+            url: Box::new(nethsm.get_url()),
         }
         .into());
     }
@@ -168,7 +168,7 @@ fn get_first_available_namespace_admin(
     let Some(admin) = checked_namespace_admins.first() else {
         return Err(Error::NamespaceHasNoAdmin {
             namespace: namespace.clone(),
-            url: nethsm.get_url(),
+            url: Box::new(nethsm.get_url()),
         }
         .into());
     };
@@ -1777,7 +1777,7 @@ impl<'a, 'b> NetHsmBackend<'a, 'b> {
             }
             system_state => {
                 return Err(Error::UnknownSystemState {
-                    url: self.nethsm.get_url(),
+                    url: Box::new(self.nethsm.get_url()),
                     system_state,
                 }
                 .into());
@@ -1979,7 +1979,7 @@ impl<'a, 'b> TryFrom<&NetHsmBackend<'a, 'b>> for NetHsmBackendState {
             }
             system_state => {
                 return Err(Error::UnknownSystemState {
-                    url: value.nethsm.get_url(),
+                    url: Box::new(value.nethsm.get_url()),
                     system_state,
                 }
                 .into());
