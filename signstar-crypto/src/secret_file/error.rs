@@ -106,6 +106,6 @@ pub enum Error {
         /// Should complete the sentence "Converting contents of `path` to string failed while "
         context: String,
         /// The source error.
-        source: FromUtf8Error,
+        source: Box<FromUtf8Error>,
     },
 }

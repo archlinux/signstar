@@ -381,7 +381,7 @@ pub fn load_passphrase_from_secrets_file(
                 String::from_utf8(command_output.stdout).map_err(|source| Error::Utf8String {
                     path: path.clone(),
                     context: format!("converting stdout of {command:?} to string"),
-                    source,
+                    source: Box::new(source),
                 })?,
             ))
         }
