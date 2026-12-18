@@ -42,20 +42,20 @@ pub enum Error {
     #[error("User {caller} targets {target} which is in a different namespace")]
     NamespaceTargetMismatch {
         /// The [`UserId`] of a user that targets a user in another namespace.
-        caller: UserId,
+        caller: Box<UserId>,
 
         /// The [`UserId`] of the targeted user.
-        target: UserId,
+        target: Box<UserId>,
     },
 
     /// A user in a namespace tries to modify a system-wide user
     #[error("User {caller} targets {target} a system-wide user")]
     NamespaceSystemWideTarget {
         /// The [`UserId`] of a user in a namespace that attempts to modify a system-wide user.
-        caller: UserId,
+        caller: Box<UserId>,
 
         /// The [`UserId`] of a system-wide user that `caller` attempts to modify.
-        target: UserId,
+        target: Box<UserId>,
     },
 
     /// A user in Backup or Metrics role is about to be created in a namespace
@@ -64,10 +64,10 @@ pub enum Error {
     )]
     NamespaceRoleInvalid {
         /// The [`UserId`] of the user trying to create `target` in `role`.
-        caller: UserId,
+        caller: Box<UserId>,
 
         /// The [`UserId`] of the user in a namespace that is attempted to be created by `caller`.
-        target: UserId,
+        target: Box<UserId>,
 
         /// The [`UserRole`] of `target`.
         role: UserRole,
@@ -346,8 +346,8 @@ impl UserId {
                     // the caller's and the target's namespaces are not the same
                     if caller_namespace != target_namespace {
                         return Err(Error::NamespaceTargetMismatch {
-                            caller: self.to_owned(),
-                            target: target.to_owned(),
+                            caller: Box::new(self.to_owned()),
+                            target: Box::new(target.to_owned()),
                         });
                     }
 
@@ -356,8 +356,8 @@ impl UserId {
                         // the targeted user's role is not supported
                         if role == &UserRole::Metrics || role == &UserRole::Backup {
                             return Err(Error::NamespaceRoleInvalid {
-                                caller: self.to_owned(),
-                                target: target.to_owned(),
+                                caller: Box::new(self.to_owned()),
+                                target: Box::new(target.to_owned()),
                                 role: role.to_owned(),
                             });
                         }
@@ -365,8 +365,8 @@ impl UserId {
                 } else {
                     // the caller is in a namespace and the target user is not
                     return Err(Error::NamespaceSystemWideTarget {
-                        caller: self.to_owned(),
-                        target: target.to_owned(),
+                        caller: Box::new(self.to_owned()),
+                        target: Box::new(target.to_owned()),
                     });
                 }
             }
@@ -379,8 +379,8 @@ impl UserId {
                     && target.is_namespaced()
                 {
                     return Err(Error::NamespaceRoleInvalid {
-                        caller: self.to_owned(),
-                        target: target.to_owned(),
+                        caller: Box::new(self.to_owned()),
+                        target: Box::new(target.to_owned()),
                         role: role.to_owned(),
                     });
                 }
