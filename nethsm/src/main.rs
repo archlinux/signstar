@@ -855,7 +855,7 @@ fn run_command(cli: Cli) -> Result<(), Error> {
                 let private_key =
                     SignedSecretKey::from_file(command.tsk_file).map_err(|source| {
                         Error::SignstarCrypto(SignstarCryptoError::Signer(
-                            SignstarCryptoSignerError::Pgp(source),
+                            SignstarCryptoSignerError::Pgp(Box::new(source)),
                         ))
                     })?;
                 let (key_data, key_mechanism) = nethsm::tsk_to_private_key_import(&private_key)?;

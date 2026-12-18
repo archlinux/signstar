@@ -136,7 +136,8 @@ impl<'a> SigningKey<'a> {
     /// - the certificate does not have at least one OpenPGP User ID
     pub(crate) fn new_provisioned(raw_signer: &'a dyn RawSigningKey) -> Result<Self, crate::Error> {
         let certificate = if let Some(cert) = raw_signer.certificate()?.as_ref() {
-            SignedPublicKey::from_bytes(Cursor::new(cert)).map_err(Error::Pgp)?
+            SignedPublicKey::from_bytes(Cursor::new(cert))
+                .map_err(|source| Error::Pgp(Box::new(source)))?
         } else {
             return Err(Error::OpenPpgCertificateMissing.into());
         };
@@ -280,7 +281,7 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
             .iter()
             .map(|user_id| UserId::from_str(Default::default(), user_id))
             .collect::<Result<Vec<UserId>, _>>()
-            .map_err(Error::Pgp)?;
+            .map_err(|source| Error::Pgp(Box::new(source)))?;
 
         // NOTE: This cannot panic because above we ensure that we have at least one item.
         (
@@ -307,17 +308,17 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
                     &signer,
                     SignatureType::CertPositive,
                 )
-                .map_err(Error::Pgp)?;
+                .map_err(|source| Error::Pgp(Box::new(source)))?;
 
                 config.hashed_subpackets = vec![
                     Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now()))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                     Subpacket::regular(SubpacketData::IssuerFingerprint(signer.fingerprint()))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                     Subpacket::regular(SubpacketData::KeyFlags(flags.clone().into()))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                     Subpacket::regular(SubpacketData::IsPrimary(user_id == &primary_user_id))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                 ];
 
                 for notation in notations.iter() {
@@ -327,13 +328,13 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
                             name: notation.name.to_string().into(),
                             value: notation.value.to_string().into(),
                         }))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                     );
                 }
 
                 config.unhashed_subpackets = vec![
                     Subpacket::regular(SubpacketData::IssuerKeyId(public_key.legacy_key_id()))
-                        .map_err(Error::Pgp)?,
+                        .map_err(|source| Error::Pgp(Box::new(source)))?,
                 ];
 
                 config
@@ -347,7 +348,7 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
                     user_id.tag(),
                     &user_id,
                 )
-                .map_err(Error::Pgp)?;
+                .map_err(|source| Error::Pgp(Box::new(source)))?;
             Ok::<_, Error>(user_id.clone().into_signed(sig))
         })
         .collect::<Result<_, _>>()?;
@@ -365,7 +366,9 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
 
     let buffer = {
         let mut buffer = Vec::new();
-        signed_pk.to_writer(&mut buffer).map_err(Error::Pgp)?;
+        signed_pk
+            .to_writer(&mut buffer)
+            .map_err(|source| Error::Pgp(Box::new(source)))?;
         buffer
     };
     Ok(buffer)
@@ -403,7 +406,9 @@ pub fn tsk_to_private_key_import(
                 Some(public.key.n().to_bytes_be().len() as u32 * 8),
             )?;
 
-            let (_d, p, q, _u) = secret.to_bytes().map_err(Error::Pgp)?;
+            let (_d, p, q, _u) = secret
+                .to_bytes()
+                .map_err(|source| Error::Pgp(Box::new(source)))?;
 
             (
                 PrivateKeyImport::from_rsa(p, q, public.key.e().to_bytes_be().to_vec()),
@@ -490,41 +495,45 @@ pub fn sign(raw_signer: &dyn RawSigningKey, message: &[u8]) -> Result<Vec<u8>, c
         SignatureConfig::v4(SignatureType::Binary, signer.algorithm(), signer.hash_alg());
     sig_config.hashed_subpackets = vec![
         Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now()))
-            .map_err(Error::Pgp)?,
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
         Subpacket::regular(SubpacketData::IssuerKeyId(signer.legacy_key_id()))
-            .map_err(Error::Pgp)?,
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
         Subpacket::regular(SubpacketData::IssuerFingerprint(signer.fingerprint()))
-            .map_err(Error::Pgp)?,
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
     ];
 
     let mut hasher = sig_config
         .hash_alg
         .new_hasher()
-        .map_err(|source| Error::Pgp(to_rpgp_error(source)))?;
+        .map_err(|source| Error::Pgp(Box::new(to_rpgp_error(source))))?;
     sig_config
         .hash_data_to_sign(&mut hasher, message)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
     let len = sig_config
         .hash_signature_data(&mut hasher)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
-    hasher.update(&sig_config.trailer(len).map_err(Error::Pgp)?);
+    hasher.update(
+        &sig_config
+            .trailer(len)
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
+    );
 
     let hash = &hasher.finalize()[..];
 
     let signed_hash_value = [hash[0], hash[1]];
     let raw_sig = signer
         .sign(&Password::empty(), sig_config.hash_alg, hash)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
-    let signature =
-        Signature::from_config(sig_config, signed_hash_value, raw_sig).map_err(Error::Pgp)?;
+    let signature = Signature::from_config(sig_config, signed_hash_value, raw_sig)
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
     let mut out = vec![];
     signature
         .to_writer_with_header(&mut out)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
     Ok(out)
 }
@@ -619,21 +628,21 @@ pub fn sign_hasher_state(
             SignatureConfig::v4(SignatureType::Binary, signer.algorithm(), signer.hash_alg());
         sig_config.hashed_subpackets = vec![
             Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now()))
-                .map_err(Error::Pgp)?,
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
             Subpacket::regular(SubpacketData::IssuerKeyId(signer.legacy_key_id()))
-                .map_err(Error::Pgp)?,
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
             Subpacket::regular(SubpacketData::IssuerFingerprint(signer.fingerprint()))
-                .map_err(Error::Pgp)?,
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
             Subpacket::regular(SubpacketData::Notation(PgpNotation {
                 readable: false,
                 name: "data-digest@archlinux.org".into(),
                 value: file_hash.into(),
             }))
-            .map_err(Error::Pgp)?,
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
             Subpacket::regular(SubpacketData::SignersUserID(
                 signer.user_id().clone().into_bytes(),
             ))
-            .map_err(Error::Pgp)?,
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
         ];
 
         for (name, value) in notations {
@@ -643,7 +652,7 @@ pub fn sign_hasher_state(
                     name: name.into(),
                     value: value.into(),
                 }))
-                .map_err(Error::Pgp)?,
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
             )
         }
         sig_config
@@ -653,9 +662,13 @@ pub fn sign_hasher_state(
 
     let len = sig_config
         .hash_signature_data(&mut hasher)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
-    hasher.update(&sig_config.trailer(len).map_err(Error::Pgp)?);
+    hasher.update(
+        &sig_config
+            .trailer(len)
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
+    );
 
     let hash = &hasher.finalize()[..];
 
@@ -663,15 +676,15 @@ pub fn sign_hasher_state(
 
     let raw_sig = signer
         .sign(&Password::empty(), sig_config.hash_alg, hash)
-        .map_err(Error::Pgp)?;
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
-    let signature =
-        Signature::from_config(sig_config, signed_hash_value, raw_sig).map_err(Error::Pgp)?;
+    let signature = Signature::from_config(sig_config, signed_hash_value, raw_sig)
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
     let signature = DetachedSignature { signature };
     Ok(signature
         .to_armored_string(ArmorOptions::default())
-        .map_err(Error::Pgp)?)
+        .map_err(|source| Error::Pgp(Box::new(source)))?)
 }
 
 /// Creates a [`PublicKey`] object from ECDSA parameters.
@@ -685,13 +698,17 @@ pub fn sign_hasher_state(
 /// - the ECDSA algorithm is unsupported by rPGP,
 /// - or the calculated packet length is invalid.
 fn ecdsa_to_public_key(created_at: Timestamp, key: EcdsaPublicParams) -> Result<PublicKey, Error> {
-    Ok(PublicKey::from_inner(PubKeyInner::new(
-        KeyVersion::V4,
-        PublicKeyAlgorithm::ECDSA,
-        created_at,
-        None,
-        PublicParams::ECDSA(key),
-    )?)?)
+    PublicKey::from_inner(
+        PubKeyInner::new(
+            KeyVersion::V4,
+            PublicKeyAlgorithm::ECDSA,
+            created_at,
+            None,
+            PublicParams::ECDSA(key),
+        )
+        .map_err(|source| Error::Pgp(Box::new(source)))?,
+    )
+    .map_err(|source| Error::Pgp(Box::new(source)))
 }
 
 impl RawPublicKey {
@@ -712,30 +729,42 @@ impl RawPublicKey {
     /// - rpgp fails when encoding raw packet lengths
     fn to_openpgp_public_key(&self, created_at: Timestamp) -> Result<PublicKey, Error> {
         Ok(match self {
-            RawPublicKey::Rsa { modulus, exponent } => PublicKey::from_inner(PubKeyInner::new(
-                KeyVersion::V4,
-                PublicKeyAlgorithm::RSA,
-                created_at,
-                None,
-                PublicParams::RSA(RsaPublicParams {
-                    key: RsaPublicKey::new(
-                        BigUint::from_bytes_be(modulus),
-                        BigUint::from_bytes_be(exponent),
-                    )
-                    .map_err(to_rpgp_error)?,
-                }),
-            )?)?,
+            RawPublicKey::Rsa { modulus, exponent } => PublicKey::from_inner(
+                PubKeyInner::new(
+                    KeyVersion::V4,
+                    PublicKeyAlgorithm::RSA,
+                    created_at,
+                    None,
+                    PublicParams::RSA(RsaPublicParams {
+                        key: RsaPublicKey::new(
+                            BigUint::from_bytes_be(modulus),
+                            BigUint::from_bytes_be(exponent),
+                        )
+                        .map_err(|source| Error::Pgp(Box::new(to_rpgp_error(source))))?,
+                    }),
+                )
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
+            )
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
 
-            RawPublicKey::Ed25519(pubkey) => PublicKey::from_inner(PubKeyInner::new(
-                KeyVersion::V4,
-                PublicKeyAlgorithm::EdDSALegacy,
-                created_at,
-                None,
-                PublicParams::EdDSALegacy(EddsaLegacyPublicParams::Ed25519 {
-                    key: VerifyingKey::from_bytes(&pubkey[..].try_into().map_err(to_rpgp_error)?)
-                        .map_err(to_rpgp_error)?,
-                }),
-            )?)?,
+            RawPublicKey::Ed25519(pubkey) => PublicKey::from_inner(
+                PubKeyInner::new(
+                    KeyVersion::V4,
+                    PublicKeyAlgorithm::EdDSALegacy,
+                    created_at,
+                    None,
+                    PublicParams::EdDSALegacy(EddsaLegacyPublicParams::Ed25519 {
+                        key: VerifyingKey::from_bytes(
+                            &pubkey[..]
+                                .try_into()
+                                .map_err(|source| Error::Pgp(Box::new(to_rpgp_error(source))))?,
+                        )
+                        .map_err(|source| Error::Pgp(Box::new(to_rpgp_error(source))))?,
+                    }),
+                )
+                .map_err(|source| Error::Pgp(Box::new(source)))?,
+            )
+            .map_err(|source| Error::Pgp(Box::new(source)))?,
 
             RawPublicKey::P256(pubkey) => ecdsa_to_public_key(
                 created_at,
@@ -776,7 +805,9 @@ impl RawPublicKey {
 pub fn extract_certificate(key: SignedSecretKey) -> Result<Vec<u8>, crate::Error> {
     let public: SignedPublicKey = key.into();
     let mut buffer = vec![];
-    public.to_writer(&mut buffer).map_err(Error::Pgp)?;
+    public
+        .to_writer(&mut buffer)
+        .map_err(|source| Error::Pgp(Box::new(source)))?;
     Ok(buffer)
 }
 

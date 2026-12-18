@@ -36,7 +36,7 @@ pub enum Error {
 
     /// An OpenPGP error occurred.
     #[error("OpenPGP error: {0}")]
-    Pgp(#[from] pgp::errors::Error),
+    Pgp(#[from] Box<pgp::errors::Error>),
 
     /// An OpenPGP Transferable Secret Key (TSK) is passphrase protected.
     #[error(
