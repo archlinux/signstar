@@ -221,6 +221,7 @@ version = "0.6.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1973cfbc1a2daf9cf550e74e1f088c28e7f7d8c1e1418fb6c9dc5184b7e84c99"
 dependencies = [
+ "bytes",
  "crypto-common 0.2.2",
  "inout 0.2.6",
 ]
@@ -284,6 +285,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "69fa2b352dcefb5f7f3a5fb840e02665d311d878955380515e4fd50095dd3d8c"
 dependencies = [
  "aes 0.8.4",
+]
+
+[[package]]
+name = "aes-kw"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41ac571010bd60765c56085a4f1d412012a9be2663b1a2f2b19b49318653fd0d"
+dependencies = [
+ "aes 0.9.4",
+ "const-oid 0.10.3",
 ]
 
 [[package]]
@@ -379,6 +390,7 @@ dependencies = [
  "blake2 0.11.0",
  "cpufeatures 0.3.1",
  "password-hash 0.6.1",
+ "zeroize",
 ]
 
 [[package]]
@@ -672,6 +684,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "primefield",
  "primeorder 0.14.0",
+ "sha2 0.11.0",
 ]
 
 [[package]]
@@ -684,6 +697,7 @@ dependencies = [
  "elliptic-curve 0.14.3",
  "primefield",
  "primeorder 0.14.0",
+ "sha2 0.11.0",
 ]
 
 [[package]]
@@ -744,12 +758,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "camellia"
+version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d3ed33f9863ee76491bbe0d7e16a225c694d8525287e320dc7fbe71ee212254c"
+dependencies = [
+ "cipher 0.5.2",
+]
+
+[[package]]
 name = "cast5"
 version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "26b07d673db1ccf000e90f54b819db9e75a8348d6eb056e9b8ab53231b7a9911"
 dependencies = [
  "cipher 0.4.4",
+]
+
+[[package]]
+name = "cast5"
+version = "0.12.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1ed80521f830bbce4d3a4857d6f2b91a8339bf0b65711fe189ab6f8d7a2f629e"
+dependencies = [
+ "cipher 0.5.2",
 ]
 
 [[package]]
@@ -801,6 +833,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "738b8d467867f80a71351933f70461f5b56f24d5c93e0cf216e59229c968d330"
 dependencies = [
  "cipher 0.4.4",
+]
+
+[[package]]
+name = "cfb-mode"
+version = "0.9.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac64b0984be8510caae81455ea2c8c23e5af6be61c36129df62f3380d5d64e1f"
+dependencies = [
+ "cipher 0.5.2",
 ]
 
 [[package]]
@@ -1619,7 +1660,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.59.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -1675,6 +1716,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "dsa"
+version = "0.7.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5c8573b60d07b5b5cecadc1f978c9b71d5504151e703cbb0439ee4ad301338f3"
+dependencies = [
+ "crypto-bigint 0.7.11",
+ "crypto-common 0.2.2",
+ "crypto-primes",
+ "der 0.8.3",
+ "digest 0.11.3",
+ "pkcs8 0.11.0",
+ "rfc6979 0.6.0",
+ "sha2 0.11.0",
+ "signature 3.0.0",
+ "zeroize",
+]
+
+[[package]]
 name = "dsl_auto_type"
 version = "0.3.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1705,6 +1764,19 @@ dependencies = [
  "cmac 0.7.2",
  "ctr 0.9.2",
  "subtle",
+]
+
+[[package]]
+name = "eax"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0e576f1e6a494c9dff641883eb55c1a30322977f8d48e059decbe55d5c02fb16"
+dependencies = [
+ "aead 0.6.1",
+ "cipher 0.5.2",
+ "cmac 0.8.0",
+ "ctr 0.10.1",
+ "ctutils",
 ]
 
 [[package]]
@@ -1785,6 +1857,30 @@ dependencies = [
  "signature 3.0.0",
  "subtle",
  "zeroize",
+]
+
+[[package]]
+name = "ed448"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae112a25f86ae3598d4e8533ed1e65149cec6eb21918e7a6f4c06dddec370263"
+dependencies = [
+ "signature 3.0.0",
+]
+
+[[package]]
+name = "ed448-goldilocks"
+version = "0.14.0-pre.15"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b805154de2e68f59874ec217ca36790dcffe500cd872c60fe509d28d0814a74d"
+dependencies = [
+ "ed448",
+ "elliptic-curve 0.14.3",
+ "hash2curve",
+ "rand_core 0.10.1",
+ "shake",
+ "signature 3.0.0",
+ "subtle",
 ]
 
 [[package]]
@@ -1915,7 +2011,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e35d6e78f4cebb90e51d543db8fe41528851d6deeef6ef21ebd4bfdc1e784776"
 dependencies = [
  "libc",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -2310,6 +2406,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash2curve"
+version = "0.14.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1eaf40612d7d854743e7189228a6d528f0f6e8502cf6a0cb831d28a218b7f3f6"
+dependencies = [
+ "digest 0.11.3",
+ "elliptic-curve 0.14.3",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2629,6 +2735,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "075557004419d7f2031b8bb7f44bb43e55a83ca7b63076a8fb8fe75753836477"
 dependencies = [
  "cipher 0.4.4",
+]
+
+[[package]]
+name = "idea"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "00a418f3a2a1cb2065869bf620a2fab8d8a9d931ce7c06003e1faf0f2e4f0227"
+dependencies = [
+ "cipher 0.5.2",
 ]
 
 [[package]]
@@ -2972,6 +3087,16 @@ checksum = "d89e7ee0cfbedfc4da3340218492196241d89eefb6dab27de5df917a6d2e78cf"
 dependencies = [
  "cfg-if",
  "digest 0.10.7",
+]
+
+[[package]]
+name = "md-5"
+version = "0.11.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "69b6441f590336821bb897fb28fc622898ccceb1d6cea3fde5ea86b090c4de98"
+dependencies = [
+ "cfg-if",
+ "digest 0.11.3",
 ]
 
 [[package]]
@@ -3402,6 +3527,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ocb3"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "912ff80ac25d578d4c9e260650b9e6d65cea9f5b4a49ce9e88a2c5536e2326b2"
+dependencies = [
+ "aead 0.6.1",
+ "cipher 0.5.2",
+ "ctutils",
+ "dbl 0.5.0",
+]
+
+[[package]]
 name = "oid"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3713,18 +3850,18 @@ dependencies = [
  "aead 0.5.2",
  "aes 0.8.4",
  "aes-gcm 0.10.3",
- "aes-kw",
+ "aes-kw 0.2.1",
  "argon2 0.5.3",
- "base64 0.21.7",
+ "base64 0.22.1",
  "bitfields",
  "block-padding 0.3.3",
  "blowfish 0.9.1",
  "buffer-redux",
  "byteorder",
  "bytes",
- "camellia",
- "cast5",
- "cfb-mode",
+ "camellia 0.1.0",
+ "cast5 0.11.1",
+ "cfb-mode 0.8.2",
  "cipher 0.4.4",
  "const-oid 0.9.6",
  "crc",
@@ -3734,8 +3871,8 @@ dependencies = [
  "derive_more",
  "des 0.8.1",
  "digest 0.10.7",
- "dsa",
- "eax",
+ "dsa 0.6.3",
+ "eax 0.5.0",
  "ecdsa 0.16.9",
  "ed25519-dalek 2.2.0",
  "elliptic-curve 0.13.8",
@@ -3743,33 +3880,104 @@ dependencies = [
  "generic-array",
  "hex",
  "hkdf 0.12.4",
- "idea",
+ "idea 0.5.1",
  "k256 0.13.4",
  "log",
- "md-5",
+ "md-5 0.10.6",
  "memchr",
  "nom 8.0.0",
  "num-bigint-dig",
  "num-traits",
  "num_enum",
- "ocb3",
+ "ocb3 0.1.0",
  "p256 0.13.2",
  "p384 0.13.1",
  "p521 0.13.3",
  "rand 0.8.8",
  "replace_with",
- "ripemd",
+ "ripemd 0.1.3",
  "rsa 0.9.10",
  "sha1 0.10.7",
- "sha1-checked",
+ "sha1-checked 0.10.0",
  "sha2 0.10.9",
  "sha3 0.10.9",
  "signature 2.2.0",
  "smallvec",
  "snafu",
  "subtle",
- "twofish",
- "x25519-dalek",
+ "twofish 0.7.1",
+ "x25519-dalek 2.0.1",
+ "zeroize",
+]
+
+[[package]]
+name = "pgp"
+version = "0.23.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6007320ccc4b3dc877c70b3e20d975ef125a3e45b00c253fa3e528895d8e30d8"
+dependencies = [
+ "aead 0.6.1",
+ "aes 0.9.4",
+ "aes-gcm 0.11.1",
+ "aes-kw 0.3.1",
+ "argon2 0.6.0",
+ "base64 0.23.1",
+ "bitfields",
+ "block-padding 0.4.2",
+ "blowfish 0.10.0",
+ "bp256",
+ "bp384",
+ "buffer-redux",
+ "byteorder",
+ "bytes",
+ "camellia 0.2.1",
+ "cast5 0.12.0",
+ "cfb-mode 0.9.1",
+ "cipher 0.5.2",
+ "const-oid 0.10.3",
+ "crc",
+ "crypto-bigint 0.7.11",
+ "curve25519-dalek 5.1.0",
+ "derive_builder",
+ "derive_more",
+ "des 0.9.0",
+ "digest 0.11.3",
+ "dsa 0.7.0",
+ "eax 0.6.1",
+ "ecdsa 0.17.1",
+ "ed25519-dalek 3.0.0",
+ "ed448-goldilocks",
+ "elliptic-curve 0.14.3",
+ "flate2",
+ "hex",
+ "hkdf 0.13.0",
+ "hybrid-array",
+ "idea 0.6.0",
+ "k256 0.14.0",
+ "log",
+ "md-5 0.11.0",
+ "memchr",
+ "nom 8.0.0",
+ "num_enum",
+ "ocb3 0.2.0",
+ "p256 0.14.0",
+ "p384 0.14.0",
+ "p521 0.14.1",
+ "rand 0.10.4",
+ "replace_with",
+ "ripemd 0.2.0",
+ "rsa 0.10.0",
+ "sha1 0.11.0",
+ "sha1-checked 0.11.0-rc.0",
+ "sha2 0.11.0",
+ "sha3 0.12.0",
+ "signature 3.0.0",
+ "smallvec",
+ "snafu",
+ "subtle",
+ "twofish 0.8.0",
+ "x25519-dalek 3.0.0",
+ "x448",
  "zeroize",
 ]
 
@@ -4333,6 +4541,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ripemd"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4dd4211456b4172d7e44261920c25acf07367c4f04bb5f5d54fc21b090d9b159"
+dependencies = [
+ "digest 0.11.3",
+]
+
+[[package]]
 name = "rpassword"
 version = "7.5.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4345,17 +4562,16 @@ dependencies = [
 
 [[package]]
 name = "rpgpie"
-version = "0.13.1"
+version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7b1b6c5cd545a5f293b3534dfc95e81b2387cb6b727d2f653aeff9a2168d927c"
+checksum = "3f891000918821524627889ab0a60e013536cadf426ee82950f9c04f03b43903"
 dependencies = [
  "hex",
  "jiff",
  "log",
- "pgp",
- "rand 0.8.8",
- "rand_core 0.6.4",
- "rsa 0.9.10",
+ "pgp 0.23.0",
+ "rand 0.10.4",
+ "rsa 0.10.0",
  "serde",
  "serde_json",
  "thiserror",
@@ -4607,7 +4823,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -4950,6 +5166,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "sha1-checked"
+version = "0.11.0-rc.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "791ea67ee2842fadd3df7482d5dcd572968573f7c2359adf2328b8d4c271de49"
+dependencies = [
+ "digest 0.11.3",
+ "sha1 0.11.0",
+ "zeroize",
+]
+
+[[package]]
 name = "sha2"
 version = "0.10.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5099,7 +5326,7 @@ dependencies = [
  "log",
  "nethsm",
  "nix 0.32.0",
- "pgp",
+ "pgp 0.22.0",
  "pretty_assertions",
  "rpgpie",
  "rstest",
@@ -5144,7 +5371,7 @@ dependencies = [
  "p384 0.14.0",
  "p521 0.13.3",
  "p521 0.14.1",
- "pgp",
+ "pgp 0.22.0",
  "rand 0.10.4",
  "rand 0.8.8",
  "rsa 0.10.0",
@@ -5176,7 +5403,7 @@ dependencies = [
  "nethsm",
  "nix 0.32.0",
  "openssl",
- "pgp",
+ "pgp 0.22.0",
  "rcgen",
  "rstest",
  "serde_json",
@@ -5726,7 +5953,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6071,6 +6298,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a78e83a30223c757c3947cd144a31014ff04298d8719ae10d03c31c0448c8013"
 dependencies = [
  "cipher 0.4.4",
+]
+
+[[package]]
+name = "twofish"
+version = "0.8.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0218ef702a91e18ba84dd516edf8df33a9f9fb4431d6ada13e6f9502c3bcb6fc"
+dependencies = [
+ "cipher 0.5.2",
 ]
 
 [[package]]
@@ -6470,7 +6706,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.52.0",
+ "windows-sys 0.61.2",
 ]
 
 [[package]]
@@ -6754,6 +6990,27 @@ dependencies = [
  "curve25519-dalek 4.1.3",
  "rand_core 0.6.4",
  "serde",
+ "zeroize",
+]
+
+[[package]]
+name = "x25519-dalek"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e7e8131a03190127fb2263afc72b322ecadae46b6ff8c6f399ff5d02f5559af6"
+dependencies = [
+ "curve25519-dalek 5.1.0",
+ "rand_core 0.10.1",
+ "zeroize",
+]
+
+[[package]]
+name = "x448"
+version = "0.14.0-pre.12"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1c166d06b9fa4328c890d46bda797269fb6aeca96393aeaad0e74b4b11550e06"
+dependencies = [
+ "ed448-goldilocks",
  "zeroize",
 ]
 

@@ -17,7 +17,7 @@ log.workspace = true
 nethsm = { workspace = true, optional = true }
 nix.workspace = true
 pgp.workspace = true
-rpgpie = "0.13.0"
+rpgpie = "0.14.0"
 serde.workspace = true
 serde-saphyr = "3.0.0"
 signstar-common.workspace = true
