@@ -2,18 +2,14 @@
 
 use std::{backtrace::Backtrace, io::Cursor};
 
-use digest_0_10_for_rpgp::{DynDigest, InvalidBufferSize};
-use ed25519_dalek_2_for_rpgp::VerifyingKey;
+use digest::DynDigest;
+use ed25519_dalek::VerifyingKey;
 use log::{error, warn};
-use p256_0_13_for_rpgp::PublicKey as P256PublicKey;
-use p384_0_13_for_rpgp::PublicKey as P384PublicKey;
-use p521_0_13_for_rpgp::PublicKey as P521PublicKey;
-use pgp::composed::SignedKeyDetails;
-// Publicly re-export `pgp` facilities, used in the API of `signstar_crypto::signer::openpgp`.
-pub use pgp::composed::{Deserializable, SignedSecretKey};
-pub use pgp::types::Timestamp;
+use p256::PublicKey as P256PublicKey;
+use p384::PublicKey as P384PublicKey;
+use p521::PublicKey as P521PublicKey;
 use pgp::{
-    composed::{ArmorOptions, DetachedSignature, SignedPublicKey},
+    composed::{ArmorOptions, DetachedSignature, SignedKeyDetails, SignedPublicKey},
     crypto::{
         ecdsa::SecretKey,
         eddsa_legacy::SecretKey as EdDsaLegacySecretKey,
@@ -50,9 +46,14 @@ use pgp::{
         SigningKey as RpgpSigningKey,
     },
 };
-use rand_0_8_for_rpgp::thread_rng;
-use rsa_0_9_for_rpgp::{BigUint, RsaPublicKey, traits::PublicKeyParts as _};
-use sha2::digest::Digest as _;
+// Publicly re-export `pgp` facilities, used in the API of `signstar_crypto::signer::openpgp`.
+pub use pgp::{
+    composed::{Deserializable, SignedSecretKey},
+    types::Timestamp,
+};
+use rand::rng;
+use rsa::{BoxedUint, PublicKey as RsaPublicKey, traits::PublicKeyParts as _};
+use sha2::Sha512;
 
 use crate::{
     key::{KeyMechanism, KeyType, PrivateKeyImport, key_type_matches_length},
@@ -303,12 +304,9 @@ pub fn generate_certificate<'notation_name, 'notation_value>(
             // Self-signatures use CertPositive, see
             // <https://www.ietf.org/archive/id/draft-gallagher-openpgp-signatures-01.html#name-certification-signature-typ>
             let config = {
-                let mut config = SignatureConfig::from_key(
-                    &mut thread_rng(),
-                    &signer,
-                    SignatureType::CertPositive,
-                )
-                .map_err(|source| Error::Pgp(Box::new(source)))?;
+                let mut config =
+                    SignatureConfig::from_key(&mut rng(), &signer, SignatureType::CertPositive)
+                        .map_err(|source| Error::Pgp(Box::new(source)))?;
 
                 config.hashed_subpackets = vec![
                     Subpacket::regular(SubpacketData::SignatureCreationTime(Timestamp::now()))
@@ -403,7 +401,7 @@ pub fn tsk_to_private_key_import(
             // ensure, that we have sufficient bit length
             key_type_matches_length(
                 KeyType::Rsa,
-                Some(public.key.n().to_bytes_be().len() as u32 * 8),
+                Some(public.key.n().to_be_bytes().len() as u32 * 8),
             )?;
 
             let (_d, p, q, _u) = secret
@@ -411,7 +409,7 @@ pub fn tsk_to_private_key_import(
                 .map_err(|source| Error::Pgp(Box::new(source)))?;
 
             (
-                PrivateKeyImport::from_rsa(p, q, public.key.e().to_bytes_be().to_vec()),
+                PrivateKeyImport::from_rsa(p, q, public.key.e().to_be_bytes().to_vec()),
                 KeyMechanism::RsaSignaturePkcs1,
             )
         }
@@ -538,63 +536,6 @@ pub fn sign(raw_signer: &dyn RawSigningKey, message: &[u8]) -> Result<Vec<u8>, c
     Ok(out)
 }
 
-/// Provides an adapter bridging two versions of the `digest` crate.
-///
-/// # Note
-///
-/// rPGP uses a different version of the `digest` crate than the latest (as used by e.g.
-/// `signstar-client`). This adapter exposes the old `digest` 0.10 interface for
-/// the [sha2::Sha512] object which uses digest 0.11.
-///
-/// When rPGP updates to digest 0.11 this entire struct can be removed.
-#[derive(Clone, Default)]
-struct Hasher(sha2::Sha512);
-
-impl DynDigest for Hasher {
-    /// Updates the digest with input data.
-    ///
-    /// This method can be called repeatedly for use with streaming messages.
-    fn update(&mut self, data: &[u8]) {
-        self.0.update(data);
-    }
-
-    /// Writes digest into provided buffer `buf` and consumes `self`.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the length of `buf` is too small for `self`.
-    fn finalize_into(self, buf: &mut [u8]) -> Result<(), InvalidBufferSize> {
-        sha2::digest::DynDigest::finalize_into(self.0, buf).map_err(|_| InvalidBufferSize)?;
-        Ok(())
-    }
-
-    /// Writes digest into provided buffer `buf` and resets `self` to an empty hasher.
-    ///
-    /// # Errors
-    ///
-    /// Returns an error if the length of `buf` is too small for `self`.
-    fn finalize_into_reset(&mut self, out: &mut [u8]) -> Result<(), InvalidBufferSize> {
-        sha2::digest::DynDigest::finalize_into_reset(&mut self.0, out)
-            .map_err(|_| InvalidBufferSize)?;
-        Ok(())
-    }
-
-    /// Reset hasher instance to its initial state.
-    fn reset(&mut self) {
-        sha2::digest::DynDigest::reset(&mut self.0)
-    }
-
-    /// Get output size of the hasher
-    fn output_size(&self) -> usize {
-        sha2::digest::DynDigest::output_size(&self.0)
-    }
-
-    /// Clone hasher state into a boxed trait object
-    fn box_clone(&self) -> Box<dyn DynDigest> {
-        Box::new(self.clone())
-    }
-}
-
 /// Generates an armored OpenPGP signature based on provided hasher state.
 ///
 /// Signs the hasher `state` using the [`RawSigningKey`] and returns a binary [OpenPGP data
@@ -615,7 +556,7 @@ impl DynDigest for Hasher {
 /// [OpenPGP data signature]: https://openpgp.dev/book/signing_data.html
 pub fn sign_hasher_state(
     raw_signer: &dyn RawSigningKey,
-    state: sha2::Sha512,
+    state: Sha512,
     notations: impl IntoIterator<Item = (String, String)>,
 ) -> Result<String, crate::Error> {
     let signer = SigningKey::new_provisioned(raw_signer)?;
@@ -658,7 +599,7 @@ pub fn sign_hasher_state(
         sig_config
     };
 
-    let mut hasher = Box::new(Hasher(state.clone())) as Box<dyn DynDigest + Send>;
+    let mut hasher = Box::new(state.clone()) as Box<dyn DynDigest + Send>;
 
     let len = sig_config
         .hash_signature_data(&mut hasher)
@@ -737,8 +678,8 @@ impl RawPublicKey {
                     None,
                     PublicParams::RSA(RsaPublicParams {
                         key: RsaPublicKey::new(
-                            BigUint::from_bytes_be(modulus),
-                            BigUint::from_bytes_be(exponent),
+                            BoxedUint::from_be_slice_vartime(modulus),
+                            BoxedUint::from_be_slice_vartime(exponent),
                         )
                         .map_err(|source| Error::Pgp(Box::new(to_rpgp_error(source))))?,
                     }),
@@ -822,7 +763,7 @@ mod tests {
         types::{EcdsaPublicParams, PublicParams},
     };
     use rand::{Rng, SeedableRng, rng, rngs::ChaCha20Rng};
-    use rsa_0_9_for_rpgp::rand_core::OsRng;
+    use rstest::rstest;
     use testresult::TestResult;
 
     use super::*;
@@ -966,9 +907,12 @@ mod tests {
         let PublicParams::RSA(public) = pgp_key.public_params() else {
             panic!("Wrong type of public params");
         };
-        assert_eq!(public.key.e().to_bytes_be(), [1, 0, 1]);
         assert_eq!(
-            public.key.n().to_bytes_be(),
+            public.key.e().to_be_bytes_trimmed_vartime().to_vec(),
+            [1, 0, 1]
+        );
+        assert_eq!(
+            public.key.n().to_be_bytes().to_vec(),
             [
                 227, 127, 58, 151, 86, 130, 213, 238, 13, 247, 122, 241, 51, 227, 105, 143, 231,
                 114, 208, 33, 152, 209, 109, 207, 53, 179, 147, 4, 100, 99, 238, 212, 196, 126, 89,
@@ -1030,10 +974,13 @@ mod tests {
 
             let import: KeyPrivateData = tsk_to_private_key_import(&key)?.0.try_into()?;
 
-            let data = Base64::decode_vec(&import.public_exponent.unwrap())?;
+            let data = Base64::decode_vec(&import.public_exponent.unwrap())?
+                .strip_prefix(&[0, 0, 0, 0, 0, 0])
+                .expect("prefix can be stripped")
+                .to_vec();
 
             // this key used a non-standard modulus (e) of 257
-            assert_eq!(data, vec![0x01, 0x01]); // 257 in hex
+            assert_eq!(data, [0x01, 0x01]); // 257 in hex
 
             Ok(())
         }
@@ -1054,9 +1001,6 @@ mod tests {
         /// The `certificate` is unset ([`None`]).
         fn new() -> Self {
             Self {
-                // ed25519-dalek does not re-export rand_core so reusing rsa one
-                // which is maintained by the same Rust Crypto team
-                // signing_key: SigningKey::generate(&mut OsRng),
                 signing_key: SigningKey::generate(&mut ChaCha20Rng::from_rng(&mut rng())),
                 certificate: None,
             }
@@ -1160,7 +1104,7 @@ mod tests {
         Ok(())
     }
 
-    #[rstest::rstest]
+    #[rstest]
     #[case::p256(ECCCurve::P256, KeyType::EcP256)]
     #[case::p384(ECCCurve::P384, KeyType::EcP384)]
     #[case::p521(ECCCurve::P521, KeyType::EcP521)]
@@ -1170,9 +1114,7 @@ mod tests {
             .can_sign(true)
             .build()?;
 
-        let rng = OsRng;
-
-        let key = params.generate(rng)?;
+        let key = params.generate(&mut rng())?;
         let actual_type = tsk_to_private_key_import(&key)?.0.key_type();
         assert_eq!(actual_type, expected_type);
 
@@ -1185,7 +1127,7 @@ mod tests {
             .key_type(ComposedKeyType::ECDSA(ECCCurve::Secp256k1))
             .can_sign(true)
             .build()?
-            .generate(OsRng)?;
+            .generate(&mut rng())?;
 
         assert!(tsk_to_private_key_import(&key).is_err());
 
