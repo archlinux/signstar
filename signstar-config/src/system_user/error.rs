@@ -16,4 +16,8 @@ pub enum Error {
         /// The invalid system user name.
         name: String,
     },
+
+    /// A [`nix::errno::Errno`] occurred.
+    #[error(transparent)]
+    NixErrno(#[from] nix::errno::Errno),
 }
