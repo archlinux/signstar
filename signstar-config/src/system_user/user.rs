@@ -119,6 +119,21 @@ impl TryFrom<User> for SystemUserId {
     }
 }
 
+impl TryFrom<&SystemUserId> for User {
+    type Error = crate::Error;
+
+    fn try_from(value: &SystemUserId) -> Result<Self, Self::Error> {
+        let Some(user) = User::from_name(value.as_ref()).map_err(Error::NixErrno)? else {
+            return Err(Error::InvalidSystemUserName {
+                name: value.to_string(),
+            }
+            .into());
+        };
+
+        Ok(user)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
