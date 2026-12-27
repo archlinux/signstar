@@ -25,7 +25,7 @@ p521.workspace = true
 picky-asn1-der = "0.5.1"
 picky-asn1-x509 = "0.16.0"
 rand.workspace = true
-rpassword = { version = "7.3.1", optional = true }
+rpassword = { version = "8.0.0", optional = true }
 rprompt = { version = "2.1.1", optional = true }
 rsa.workspace = true
 rstest = { optional = true, workspace = true }
